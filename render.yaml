@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: kova-gtm-engine
+    runtime: docker
+    rootDir: agent-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: FROM_EMAIL
+        value: Kova GTM <onboarding@resend.dev>
+      - key: ALERT_WEBHOOK_URL
+        sync: false

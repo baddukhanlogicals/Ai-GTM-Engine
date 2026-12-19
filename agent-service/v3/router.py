@@ -1,0 +1,810 @@
+import base64
+import csv
+import io
+import json
+import os
+import time
+from collections import defaultdict, deque
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import edge_tts
+import httpx
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+import auditor as _auditor
+from . import database as db
+from .enricher import clean_domain, deep_enrich_website, generate_audit_pdf, MEDIA_DIR
+from .intelligence import (
+    chat_with_prospect_receptionist,
+    detect_buying_triggers,
+    run_competitor_xray,
+    scrape_site_context,
+)
+from .mailer import classify_prospect_reply, get_mailer_status, send_outreach_email
+from .media_pitch import generate_personalized_pitch
+from .outreach import (
+    generate_multistep_sequence,
+    generate_multistep_sequence_with_critic,
+    handle_objection,
+)
+from .telemetry import get_telemetry_summary, init_telemetry_table
+
+router = APIRouter(prefix="/api/v3", tags=["AI GTM Engine v3"])
+db.init_db()
+init_telemetry_table()
+
+# Lightweight sliding-window IP rate limiter to protect LLM/TTS quota on public endpoints
+_RATE_BUCKETS: Dict[str, deque] = defaultdict(deque)
+
+
+def _enforce_rate_limit(request: Request, bucket: str, max_requests: int = 12, window_sec: int = 60) -> None:
+    ip = (request.client.host if request.client else "unknown") or "unknown"
+    key = f"{bucket}:{ip}"
+    now = time.monotonic()
+    q = _RATE_BUCKETS[key]
+    while q and (now - q[0]) > window_sec:
+        q.popleft()
+    if len(q) >= max_requests:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Rate limit exceeded ({max_requests} requests per {window_sec}s). Please wait a moment.",
+            headers={"Retry-After": str(window_sec)},
+        )
+    q.append(now)
+
+
+class CreateLeadIn(BaseModel):
+    company: str
+    website: str = ""
+    contact_name: str = ""
+    email: str = ""
+    phone: str = ""
+    role: str = ""
+    niche: str = ""
+    location: str = ""
+    notes: str = ""
+
+
+class StageUpdateIn(BaseModel):
+    stage: str
+
+
+class SequenceStatusIn(BaseModel):
+    status: str = Field(..., pattern="^(DRAFT|SCHEDULED|SENT|REPLIED|BOUNCED|CANCELLED)$")
+
+
+class SendSequenceIn(BaseModel):
+    to_email: str = ""
+    include_microsite_link: bool = True
+
+
+class ClassifyReplyIn(BaseModel):
+    reply_text: str
+
+
+class ObjectionIn(BaseModel):
+    prospect_reply: str
+
+
+class PitchIn(BaseModel):
+    voice: str = "en-US-AndrewNeural"
+
+
+class CallTriggerIn(BaseModel):
+    lead_id: Optional[int] = None
+    company: str = ""
+    phone: str = ""
+    website: str = ""
+    opener: str = ""
+    value_pitch: str = ""
+    cta: str = "Would you be open to a quick 10-minute walkthrough this week?"
+    mode: str = "demo"  # demo | vapi | retell
+
+
+class MicrositeChatIn(BaseModel):
+    message: str
+    history: List[Dict[str, str]] = Field(default_factory=list)
+
+
+class LiveVoiceTurnIn(BaseModel):
+    lead_id: Optional[int] = None
+    company: str = "Target Company"
+    service_focus: str = "Full-Stack Tech & AI Services"
+    agent_role: str = "sales_rep"  # sales_rep | receptionist
+    voice: str = "en-US-AndrewNeural"
+    user_speech: str = ""
+    history: List[Dict[str, str]] = Field(default_factory=list)
+    is_opening: bool = False
+
+
+class LiveVoiceSaveIn(BaseModel):
+    lead_id: Optional[int] = None
+    company: str = "Target Company"
+    phone: str = ""
+    service_focus: str = "Full-Stack Tech & AI Services"
+    outcome: str = "LIVE_DEMO_COMPLETED"
+    transcript: List[Dict[str, str]] = Field(default_factory=list)
+
+
+async def _execute_ai_call(
+    company: str,
+    phone: str,
+    gaps: List[str],
+    revenue_leak: str,
+    opener: str = "",
+    value_pitch: str = "",
+    cta: str = "Would you be open to a quick 10-minute walkthrough this week?",
+    mode: str = "demo",
+    lead_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    top_gap = gaps[0] if gaps else "after-hours lead capture and instant booking"
+    opener_txt = opener.strip() or f"Hi, this is Alex calling for {company}. Quick question — I noticed a conversion leak on your website and wanted to share a 30-second fix."
+    pitch_txt = value_pitch.strip() or (
+        f"We ran an automated audit on {company} and noticed: {top_gap}. "
+        f"For similar businesses, plugging that with a 24/7 AI lead qualifier recovers {revenue_leak or '$3,000-$7,500/mo'}."
+    )
+
+    if mode == "demo":
+        outcome = "SIMULATED_DEMO_CALL"
+        transcript = [
+            {"speaker": "AI Agent (Alex) [Simulated]", "text": opener_txt},
+            {"speaker": "Prospect [Simulated]", "text": "Okay, you have 30 seconds — what did you spot on our site?"},
+            {"speaker": "AI Agent (Alex) [Simulated]", "text": pitch_txt},
+            {"speaker": "Prospect [Simulated]", "text": "Honestly, we do miss leads after hours. Can you send that PDF audit over?"},
+            {"speaker": "AI Agent (Alex) [Simulated]", "text": f"Sending your PDF audit + 25s walkthrough right now. {cta}"},
+            {"speaker": "Prospect [Simulated]", "text": "Sounds good, send the link and we'll take a look."},
+        ]
+        summary = f"[SIMULATED DEMO] Call preview generated for {company}. Highlighted: {top_gap}. (Does not auto-book CRM stage.)"
+    else:
+        outcome = f"QUEUED_{mode.upper()}"
+        transcript = [{"speaker": "System", "text": f"Prepared outbound voice payload for {mode.upper()} to {phone or 'N/A'}."}]
+        summary = f"Outbound call queued via {mode.upper()} for {company} ({phone or 'No phone'})."
+
+    slack_status = "skipped"
+    slack_url = os.getenv("ALERT_WEBHOOK_URL", "").strip()
+    if slack_url.startswith("https://hooks.slack.com/"):
+        msg = (
+            f"*[AI GTM v3 CALL | {outcome}]* {company}\n"
+            f"*Phone:* {phone or 'Not provided'} | *Mode:* {mode}\n"
+            f"*Gap Pitched:* {top_gap}\n"
+            f"*Summary:* {summary}"
+        )
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                r = await client.post(slack_url, json={"text": msg})
+                slack_status = "sent_slack" if r.status_code == 200 else f"error_{r.status_code}"
+        except Exception as exc:
+            slack_status = f"error: {type(exc).__name__}"
+
+    saved = db.save_call({
+        "lead_id": lead_id,
+        "company": company,
+        "phone": phone,
+        "mode": mode,
+        "outcome": outcome,
+        "summary": summary,
+        "transcript": transcript,
+        "slack_status": slack_status,
+    })
+    if lead_id and outcome == "INTERESTED_DEMO_BOOKED":
+        db.update_lead(lead_id, {"stage": "BOOKED"})
+    return saved
+
+
+@router.get("/analytics")
+async def api_analytics():
+    return db.get_analytics()
+
+
+@router.get("/telemetry")
+async def api_telemetry(limit: int = Query(30, ge=1, le=100)):
+    return get_telemetry_summary(limit=limit)
+
+
+@router.get("/leads")
+async def api_list_leads(stage: Optional[str] = None, search: Optional[str] = None):
+    return {"leads": db.list_leads(stage=stage, search=search), "stages": db.STAGES}
+
+
+@router.post("/leads")
+async def api_create_lead(payload: CreateLeadIn):
+    data = payload.model_dump()
+    data["domain"] = clean_domain(payload.website)
+    lead = db.create_lead(data)
+    db.ensure_microsite_slug(lead["id"])
+    return db.get_lead(lead["id"])
+
+
+@router.get("/leads/{lead_id}")
+async def api_get_lead(lead_id: int):
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return lead
+
+
+@router.patch("/leads/{lead_id}/stage")
+async def api_update_stage(lead_id: int, payload: StageUpdateIn):
+    if payload.stage not in db.STAGES:
+        raise HTTPException(status_code=400, detail=f"Invalid stage. Must be one of {db.STAGES}")
+    lead = db.update_lead(lead_id, {"stage": payload.stage})
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return lead
+
+
+@router.delete("/leads/{lead_id}")
+async def api_delete_lead(lead_id: int):
+    if not db.delete_lead(lead_id):
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return {"deleted": True, "id": lead_id}
+
+
+@router.post("/leads/{lead_id}/deep-audit")
+async def api_deep_audit(lead_id: int):
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    enrichment = await deep_enrich_website(
+        lead.get("website", ""),
+        lead.get("company", ""),
+        niche=lead.get("niche", ""),
+        location=lead.get("location", ""),
+    )
+    enrichment["buying_triggers"] = await detect_buying_triggers(lead, enrichment)
+    enrichment["site_context"] = await scrape_site_context(lead.get("website", ""))
+    pdf_url = generate_audit_pdf(lead, enrichment)
+    slug = db.ensure_microsite_slug(lead_id)
+    updates: Dict[str, Any] = {
+        "domain": enrichment.get("domain") or lead.get("domain", ""),
+        "score": enrichment.get("opportunity_score", 50),
+        "tier": enrichment.get("tier", "WARM"),
+        "revenue_leak": enrichment.get("revenue_leak", ""),
+        "enrichment": enrichment,
+        "pdf_path": pdf_url,
+        "microsite_slug": slug,
+    }
+    if not lead.get("email") and enrichment.get("emails_found"):
+        updates["email"] = enrichment["emails_found"][0]
+    if not lead.get("phone") and enrichment.get("phones_found"):
+        updates["phone"] = enrichment["phones_found"][0]
+    if (lead.get("company") or "").strip().lower() in _auditor.GENERIC_TITLES and enrichment.get("site_name"):
+        updates["company"] = enrichment["site_name"]
+    if lead.get("stage") == "NEW":
+        updates["stage"] = "AUDITED"
+    updated = db.update_lead(lead_id, updates)
+    db.log_event(lead_id, "DEEP_AUDIT", f"Score {updates['score']}/100 ({updates['tier']}) + PDF generated")
+    return updated
+
+
+@router.post("/leads/{lead_id}/sequence")
+async def api_generate_sequence(lead_id: int):
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    enrichment = dict(lead.get("enrichment") or {})
+    out = await generate_multistep_sequence_with_critic(lead, enrichment)
+    saved = db.save_sequences(lead_id, out["sequences"])
+    enrichment["critic_report"] = out["critic_report"]
+    updates: Dict[str, Any] = {"enrichment": enrichment}
+    if lead.get("stage") in ("NEW", "AUDITED"):
+        updates["stage"] = "OUTREACH"
+    db.update_lead(lead_id, updates)
+    db.log_event(
+        lead_id,
+        "CRITIC_REVIEW",
+        f"Sequence scored {out['critic_report']['final_score']}/10"
+        + (" (auto-refined)" if out["critic_report"]["revised"] else " (passed)"),
+    )
+    return {"lead_id": lead_id, "sequences": saved, "critic_report": out["critic_report"]}
+
+
+@router.get("/mailer/status")
+async def api_mailer_status():
+    return get_mailer_status()
+
+
+@router.post("/sequences/{seq_id}/send")
+async def api_send_sequence_email(seq_id: int, request: Request, payload: SendSequenceIn = SendSequenceIn()):
+    _enforce_rate_limit(request, "send_email", max_requests=15, window_sec=60)
+    seq = db.get_sequence(seq_id)
+    if not seq:
+        raise HTTPException(status_code=404, detail="Sequence touch not found")
+    lead = db.get_lead(seq["lead_id"])
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    to_email = (payload.to_email or lead.get("email") or "").strip()
+    if not to_email or "@" not in to_email:
+        raise HTTPException(status_code=400, detail="No valid recipient email found. Enter a recipient email to send.")
+
+    body = seq["body"]
+    if payload.include_microsite_link and lead.get("microsite_slug"):
+        base_url = str(request.base_url).rstrip("/")
+        body += f"\n\nView your private audit & live AI receptionist demo:\n{base_url}/p/{lead['microsite_slug']}"
+
+    try:
+        delivery = await send_outreach_email(to_email=to_email, subject=seq["subject"], body=body)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    db.update_sequence_status(seq_id, "SENT")
+    if lead.get("stage") in ("NEW", "AUDITED"):
+        db.update_lead(lead["id"], {"stage": "OUTREACH"})
+    db.log_event(lead["id"], "EMAIL_SENT", f"Sent Step {seq['step_number']} ({seq['variant']}) to {to_email} via {delivery['provider']}")
+    return {"sent": True, "to_email": to_email, "sequence_id": seq_id, **delivery}
+
+
+@router.post("/leads/{lead_id}/classify-reply")
+async def api_classify_reply(lead_id: int, payload: ClassifyReplyIn):
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    result = await classify_prospect_reply(lead, payload.reply_text)
+
+    rec_stage = result.get("recommended_stage")
+    if rec_stage in db.STAGES:
+        db.update_lead(lead_id, {"stage": rec_stage})
+
+    cancelled = 0
+    if result.get("cancel_pending_touches"):
+        cancelled = db.cancel_pending_sequences(lead_id)
+
+    db.log_event(
+        lead_id,
+        "REPLY_CLASSIFIED",
+        f"{result.get('category')} ({int(float(result.get('confidence', 0.85))*100)}%) -> Stage: {rec_stage}"
+        + (f" • Cancelled {cancelled} pending touch(es)" if cancelled else ""),
+    )
+    return {**result, "cancelled_touches": cancelled, "lead": db.get_lead(lead_id)}
+
+
+@router.patch("/sequences/{seq_id}/status")
+async def api_update_sequence_status(seq_id: int, payload: SequenceStatusIn):
+    updated = db.update_sequence_status(seq_id, payload.status)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Sequence step not found")
+    if payload.status == "REPLIED":
+        db.update_lead(updated["lead_id"], {"stage": "REPLIED"})
+    return updated
+
+
+@router.post("/leads/{lead_id}/objection")
+async def api_handle_objection(lead_id: int, payload: ObjectionIn):
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    res = await handle_objection(lead, payload.prospect_reply)
+    db.log_event(lead_id, "OBJECTION_HANDLED", payload.prospect_reply[:90])
+    return res
+
+
+@router.post("/leads/{lead_id}/generate-pitch")
+async def api_generate_pitch(lead_id: int, payload: PitchIn = PitchIn()):
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    enrichment = lead.get("enrichment") or {}
+    res = await generate_personalized_pitch(lead, enrichment, voice=payload.voice)
+    updated = db.update_lead(lead_id, {"audio_path": res["audio_url"], "video_path": res["video_url"]})
+    db.log_event(lead_id, "AI_PITCH_GENERATED", "Generated neural voiceover + 720p waveform pitch video")
+    return {"lead": updated, "pitch": res}
+
+
+@router.get("/calls")
+async def api_list_calls():
+    return {"calls": db.list_calls()}
+
+
+@router.post("/calls")
+async def api_trigger_call(payload: CallTriggerIn):
+    lead = db.get_lead(payload.lead_id) if payload.lead_id else None
+    enrichment = (lead.get("enrichment") or {}) if lead else {}
+    company = payload.company or (lead.get("company") if lead else "Target Prospect")
+    phone = payload.phone or (lead.get("phone") if lead else "")
+    return await _execute_ai_call(
+        company=company,
+        phone=phone,
+        gaps=enrichment.get("gaps") or [],
+        revenue_leak=enrichment.get("revenue_leak") or "",
+        opener=payload.opener,
+        value_pitch=payload.value_pitch,
+        cta=payload.cta,
+        mode=payload.mode,
+        lead_id=payload.lead_id,
+    )
+
+
+@router.post("/leads/{lead_id}/call")
+async def api_call_lead(lead_id: int, payload: CallTriggerIn = CallTriggerIn()):
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    enrichment = lead.get("enrichment") or {}
+    return await _execute_ai_call(
+        company=lead.get("company", "Target Account"),
+        phone=payload.phone or lead.get("phone", ""),
+        gaps=enrichment.get("gaps") or [],
+        revenue_leak=enrichment.get("revenue_leak") or lead.get("revenue_leak", ""),
+        opener=payload.opener,
+        value_pitch=payload.value_pitch,
+        cta=payload.cta,
+        mode=payload.mode,
+        lead_id=lead_id,
+    )
+
+
+@router.get("/stream-discover")
+async def api_stream_discover(
+    niche: str = Query(...),
+    location: str = Query(...),
+    limit: int = Query(6, ge=1, le=20),
+    auto_audit: bool = Query(True),
+    auto_sequence: bool = Query(False),
+):
+    """Optimized Autonomous Lead Discovery (from v2) + CRM auto-save + optional batch deep audit & sequence."""
+    async def event_gen():
+        def sse(step: str, msg: str, data: Any = None):
+            payload = {"step": step, "message": msg}
+            if data is not None:
+                payload["data"] = data
+            return f"data: {json.dumps(payload)}\n\n"
+
+        yield sse("search", f"Hunting live {niche} businesses in {location} (limit {limit})...")
+        try:
+            disc = await _auditor.discover_leads(niche=niche, location=location, limit=limit)
+            raw_leads = disc.get("leads") or []
+        except Exception as exc:
+            yield sse("error", f"Discovery failed: {type(exc).__name__}: {exc}")
+            return
+
+        if not raw_leads:
+            yield sse("done", "No new businesses returned. Try a broader city or niche.", {"leads": []})
+            return
+
+        yield sse("found", f"Found {len(raw_leads)} real businesses. Importing into CRM & deduplicating...")
+        saved_leads: List[Dict[str, Any]] = []
+        for idx, item in enumerate(raw_leads, 1):
+            domain = clean_domain(item.get("website") or item.get("domain", ""))
+            existing = db.find_lead_by_domain(domain) if domain else None
+            if existing:
+                lead = existing
+                yield sse("import", f"[{idx}/{len(raw_leads)}] {lead['company']} already in CRM (#{lead['id']}).")
+            else:
+                lead = db.create_lead({
+                    "company": item.get("company") or domain or "Unknown Business",
+                    "website": item.get("website") or (f"https://{domain}" if domain else ""),
+                    "domain": domain,
+                    "niche": niche,
+                    "location": location,
+                    "notes": item.get("snippet", ""),
+                    "stage": "NEW",
+                })
+                yield sse("import", f"[{idx}/{len(raw_leads)}] Saved {lead['company']} ({domain}) to CRM.")
+
+            if auto_audit:
+                yield sse("audit", f"[{idx}/{len(raw_leads)}] Deep auditing {lead['company']} (pixels, chat, speed, PDF)...")
+                try:
+                    enr = await deep_enrich_website(
+                        lead.get("website", ""),
+                        lead.get("company", ""),
+                        niche=niche,
+                        location=location,
+                    )
+                    enr["buying_triggers"] = await detect_buying_triggers(lead, enr)
+                    enr["site_context"] = await scrape_site_context(lead.get("website", ""))
+                    pdf_url = generate_audit_pdf(lead, enr)
+                    slug = db.ensure_microsite_slug(lead["id"])
+                    upd: Dict[str, Any] = {
+                        "score": enr.get("opportunity_score", 50),
+                        "tier": enr.get("tier", "WARM"),
+                        "revenue_leak": enr.get("revenue_leak", ""),
+                        "enrichment": enr,
+                        "pdf_path": pdf_url,
+                        "microsite_slug": slug,
+                        "stage": "AUDITED" if lead.get("stage") == "NEW" else lead.get("stage"),
+                    }
+                    if not lead.get("email") and enr.get("emails_found"):
+                        upd["email"] = enr["emails_found"][0]
+                    if not lead.get("phone") and enr.get("phones_found"):
+                        upd["phone"] = enr["phones_found"][0]
+                    lead = db.update_lead(lead["id"], upd)
+                    yield sse("audited", f"   → {lead['company']}: {lead['score']}/100 ({lead['tier']}) • Phone: {lead.get('phone') or 'N/A'} • PDF Ready", {"lead": lead})
+                except Exception as exc:
+                    yield sse("audit_warn", f"   → Audit skipped for {lead['company']}: {type(exc).__name__}")
+
+            if auto_sequence and lead.get("tier") in ("HOT", "WARM"):
+                try:
+                    steps = await generate_multistep_sequence(lead, lead.get("enrichment") or {})
+                    db.save_sequences(lead["id"], steps)
+                    lead = db.update_lead(lead["id"], {"stage": "OUTREACH"})
+                    yield sse("sequenced", f"   → Generated 3-touch sequence for {lead['company']}.")
+                except Exception:
+                    pass
+
+            saved_leads.append(lead)
+
+        yield sse("done", f"Auto-Discovery complete! {len(saved_leads)} leads ready in your CRM.", {"leads": saved_leads})
+
+    return StreamingResponse(event_gen(), media_type="text/event-stream")
+
+
+@router.get("/stream-pipeline")
+async def api_stream_pipeline(
+    company: str = Query(...),
+    website: str = Query(""),
+    contact_name: str = Query(""),
+    phone: str = Query(""),
+    niche: str = Query(""),
+    location: str = Query(""),
+    generate_video: bool = Query(True),
+):
+    """Single Lead Lab: Real-time SSE full autonomous GTM pipeline for a custom lead."""
+    async def event_gen():
+        def sse(step: str, msg: str, data: Any = None):
+            payload = {"step": step, "message": msg}
+            if data is not None:
+                payload["data"] = data
+            return f"data: {json.dumps(payload)}\n\n"
+
+        yield sse("init", f"Creating CRM record for {company}...")
+        lead = db.create_lead({
+            "company": company,
+            "website": website,
+            "domain": clean_domain(website),
+            "contact_name": contact_name,
+            "phone": phone,
+            "niche": niche,
+            "location": location,
+            "stage": "NEW",
+        })
+        lead_id = lead["id"]
+        yield sse("created", f"Lead #{lead_id} saved to SQLite CRM.", {"lead_id": lead_id})
+
+        yield sse("audit", f"Crawling {website or company} for tech stack, ad pixels, speed & conversion gaps...")
+        enrichment = await deep_enrich_website(website, company, niche=niche, location=location)
+        enrichment["buying_triggers"] = await detect_buying_triggers(lead, enrichment)
+        enrichment["site_context"] = await scrape_site_context(website)
+        pdf_url = generate_audit_pdf(lead, enrichment)
+        slug = db.ensure_microsite_slug(lead_id)
+        updates: Dict[str, Any] = {
+            "domain": enrichment.get("domain") or lead.get("domain", ""),
+            "score": enrichment.get("opportunity_score", 50),
+            "tier": enrichment.get("tier", "WARM"),
+            "revenue_leak": enrichment.get("revenue_leak", ""),
+            "enrichment": enrichment,
+            "pdf_path": pdf_url,
+            "microsite_slug": slug,
+            "stage": "AUDITED",
+        }
+        if enrichment.get("emails_found"):
+            updates["email"] = enrichment["emails_found"][0]
+        if not phone and enrichment.get("phones_found"):
+            updates["phone"] = enrichment["phones_found"][0]
+        lead = db.update_lead(lead_id, updates)
+        yield sse("audited", f"Audit complete: {updates['score']}/100 ({updates['tier']}) • PDF ready.", {"pdf_url": pdf_url, "score": updates["score"], "tier": updates["tier"]})
+
+        yield sse("sequence", "Generating 3-touch email sequence (A/B variants) + LinkedIn DM...")
+        steps = await generate_multistep_sequence(lead, enrichment)
+        db.save_sequences(lead_id, steps)
+        db.update_lead(lead_id, {"stage": "OUTREACH"})
+        yield sse("sequenced", f"Generated {len(steps)} multi-channel touches.", {"count": len(steps)})
+
+        if generate_video:
+            yield sse("pitch", "Synthesizing personalized AI voiceover & rendering 720p pitch video...")
+            try:
+                pitch = await generate_personalized_pitch(lead, enrichment)
+                db.update_lead(lead_id, {"audio_path": pitch["audio_url"], "video_path": pitch["video_url"]})
+                yield sse("pitched", "AI Voice Note & Pitch Video ready!", pitch)
+            except Exception as exc:
+                yield sse("pitch_warn", f"Pitch video skipped: {type(exc).__name__}")
+
+        final_lead = db.get_lead(lead_id)
+        yield sse("done", f"Autonomous GTM pipeline complete for {company}!", {"lead": final_lead})
+
+    return StreamingResponse(event_gen(), media_type="text/event-stream")
+
+
+@router.get("/export")
+async def api_export(format: str = Query("csv", pattern="^(csv|json)$")):
+    leads = db.list_leads()
+    if format == "json":
+        buf = io.BytesIO(json.dumps(leads, indent=2).encode("utf-8"))
+        return StreamingResponse(
+            buf,
+            media_type="application/json",
+            headers={"Content-Disposition": "attachment; filename=ai_gtm_leads.json"},
+        )
+    out = io.StringIO()
+    cols = ["id", "company", "domain", "website", "contact_name", "email", "phone", "niche", "location", "score", "tier", "stage", "revenue_leak", "pdf_path", "video_path", "created_at"]
+    writer = csv.DictWriter(out, fieldnames=cols, extrasaction="ignore")
+    writer.writeheader()
+    for l in leads:
+        writer.writerow(l)
+    return StreamingResponse(
+        io.BytesIO(out.getvalue().encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=ai_gtm_leads.csv"},
+    )
+
+
+@router.post("/voice-call/turn")
+async def api_live_voice_turn(payload: LiveVoiceTurnIn, request: Request):
+    """Real-time two-way voice agent turn: Groq conversational reply + instant neural edge-tts MP3 (base64)."""
+    _enforce_rate_limit(request, "voice_turn", max_requests=25, window_sec=60)
+    lead = db.get_lead(payload.lead_id) if payload.lead_id else None
+    enr = (lead.get("enrichment") or {}) if lead else {}
+    company = (lead.get("company") if lead else "") or payload.company or "your company"
+    gaps = enr.get("gaps") or ["website conversion & lead capture optimization"]
+    leak = enr.get("revenue_leak") or "$3,000-$7,500/mo"
+    site_ctx = (enr.get("site_context") or enr.get("ai_summary") or "")[:1800]
+
+    if payload.agent_role == "receptionist":
+        sys_prompt = (
+            f"You are a warm, natural human-sounding 24/7 AI Receptionist for {company}. "
+            f"Website context: {site_ctx or 'Local service business'}. "
+            "Keep every spoken reply concise (1 to 2 natural sentences, under 35 words) with NO markdown, NO bullet points, NO emojis — this is spoken aloud on a live phone call. "
+            "Help the caller and guide them toward booking an appointment."
+        )
+    else:
+        sys_prompt = (
+            f"You are Alex, an elite, friendly, consultative B2B tech advisor calling {company} on a live phone call. "
+            f"You represent a top-tier agency offering: {payload.service_focus} (web/mobile apps, AI automation, SEO/ads, SaaS & cloud systems). "
+            f"Real findings from {company}'s audit: {'; '.join(gaps[:2])}. Estimated leak: {leak}. "
+            "RULES: Speak naturally like a real person on a phone call. Keep EVERY reply strictly 1 to 2 short spoken sentences (under 35 words). "
+            "NO markdown, NO asterisks, NO bullet lists. Handle objections smoothly and guide toward a quick 10-minute walkthrough."
+        )
+
+    messages: List[Dict[str, str]] = [{"role": "system", "content": sys_prompt}]
+    for h in (payload.history or [])[-8:]:
+        role = "assistant" if h.get("role") == "assistant" else "user"
+        messages.append({"role": role, "content": str(h.get("content", ""))[:400]})
+
+    if payload.is_opening:
+        if payload.agent_role == "receptionist":
+            messages.append({"role": "user", "content": "[Call connected. Greet the caller naturally as the receptionist for this company in 1 short sentence.]"})
+        else:
+            messages.append({"role": "user", "content": "[Call connected. Deliver a natural, non-pushy 1-sentence cold call opener mentioning one quick insight you spotted on their website.]"})
+    else:
+        messages.append({"role": "user", "content": payload.user_speech[:500]})
+
+    reply_text = ""
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if api_key and "your_" not in api_key.lower():
+        try:
+            async with httpx.AsyncClient(timeout=18.0) as client:
+                r = await client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                    json={
+                        "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+                        "temperature": 0.55,
+                        "max_tokens": 110,
+                        "messages": messages,
+                    },
+                )
+                if r.status_code == 200:
+                    reply_text = r.json()["choices"][0]["message"]["content"].strip()
+        except Exception:
+            pass
+
+    if not reply_text:
+        if payload.agent_role == "receptionist":
+            reply_text = f"Hi there, thanks for calling {company}! How can I help you today, or would you like to book an appointment?"
+        else:
+            reply_text = f"Hi, this is Alex calling for {company}. I spotted a quick tech and conversion gap on your website — do you have thirty seconds?"
+
+    # Clean any stray markdown symbols before TTS
+    clean_speech = reply_text.replace("*", "").replace("#", "").replace("`", "").strip()
+
+    # Synthesize natural neural MP3 directly into memory (base64) for instant browser playback
+    audio_b64 = ""
+    try:
+        comm = edge_tts.Communicate(clean_speech, voice=payload.voice or "en-US-AndrewNeural")
+        chunks = bytearray()
+        async for chunk in comm.stream():
+            if chunk["type"] == "audio":
+                chunks.extend(chunk["data"])
+        audio_b64 = base64.b64encode(bytes(chunks)).decode("ascii")
+    except Exception:
+        audio_b64 = ""
+
+    return {
+        "reply": clean_speech,
+        "audio_base64": audio_b64,
+        "voice": payload.voice,
+    }
+
+
+@router.post("/voice-call/save")
+async def api_live_voice_save(payload: LiveVoiceSaveIn):
+    saved = db.save_call({
+        "lead_id": payload.lead_id,
+        "company": payload.company,
+        "phone": payload.phone or "Live Browser Voice Demo",
+        "mode": f"live_voice ({payload.service_focus})",
+        "outcome": payload.outcome,
+        "summary": f"Live interactive two-way voice demo completed for {payload.company} ({len(payload.transcript)} turns).",
+        "transcript": payload.transcript,
+        "slack_status": "local_live_demo",
+    })
+    return saved
+
+
+@router.post("/leads/{lead_id}/xray")
+async def api_competitor_xray(lead_id: int):
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    enrichment = dict(lead.get("enrichment") or {})
+    xray = await run_competitor_xray(lead, enrichment)
+    enrichment["competitors"] = xray["competitors"]
+    enrichment["fomo_summary"] = xray["fomo_summary"]
+    enrichment["buying_triggers"] = xray["buying_triggers"]
+    if xray.get("site_context"):
+        enrichment["site_context"] = xray["site_context"]
+    slug = db.ensure_microsite_slug(lead_id)
+    updated = db.update_lead(lead_id, {"enrichment": enrichment, "microsite_slug": slug})
+    db.log_event(
+        lead_id,
+        "COMPETITOR_XRAY",
+        f"Benchmarked against {len(xray['competitors'])} local rivals • {len(xray['buying_triggers'])} buying triggers",
+    )
+    return updated
+
+
+@router.get("/microsite/{slug}")
+async def api_get_microsite(slug: str, preview: bool = Query(False)):
+    lead = db.get_lead_by_slug(slug)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Microsite not found")
+    if not preview:
+        views = db.record_microsite_view(lead["id"])
+        lead["microsite_views"] = views
+        slack_url = os.getenv("ALERT_WEBHOOK_URL", "").strip()
+        if slack_url.startswith("https://hooks.slack.com/"):
+            try:
+                async with httpx.AsyncClient(timeout=5.0) as client:
+                    await client.post(
+                        slack_url,
+                        json={"text": f"*[LIVE VIEW ALERT #{views}]* {lead['company']} just opened their personalized Kova GTM microsite!"},
+                    )
+            except Exception:
+                pass
+    lead["is_preview"] = preview
+    return lead
+
+
+@router.post("/microsite/{slug}/chat")
+async def api_microsite_chat(slug: str, payload: MicrositeChatIn, request: Request):
+    _enforce_rate_limit(request, "microsite_chat", max_requests=12, window_sec=60)
+    lead = db.get_lead_by_slug(slug)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Microsite not found")
+    reply = await chat_with_prospect_receptionist(lead, payload.message, payload.history)
+    db.log_event(lead["id"], "AI_BOT_TESTED", f"Prospect tested AI Receptionist: '{payload.message[:60]}'")
+    return {"reply": reply}
+
+
+@router.post("/microsite/{slug}/book")
+async def api_microsite_book(slug: str):
+    lead = db.get_lead_by_slug(slug)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Microsite not found")
+    db.update_lead(lead["id"], {"stage": "BOOKED"})
+    db.log_event(lead["id"], "WALKTHROUGH_BOOKED", f"{lead['company']} clicked Book Walkthrough on their microsite!")
+    return {"booked": True, "lead_id": lead["id"]}
+
+
+@router.get("/media/{folder}/{filename}")
+async def api_serve_media(folder: str, filename: str):
+    if folder not in ("audits", "pitches"):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    safe_name = Path(filename).name
+    target = MEDIA_DIR / folder / safe_name
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="Media file not found")
+    return FileResponse(str(target))

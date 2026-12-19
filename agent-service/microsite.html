@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Private Growth Audit — Kova GTM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F9F8F6; --surface: #FFFFFF; --subtle: #F3F1EC; --border: #E6E2DA;
+    --ink: #161514; --ink2: #4A4843; --muted: #7A766E;
+    --accent: #C85A2B; --accent-soft: #FDF1EB; --accent-border: #F4CEBC;
+    --good: #1A6B49; --good-soft: #EAF5EF;
+    --hot: #B42318; --hot-soft: #FEF3F2;
+    --warm: #9A5B13; --warm-soft: #FDF4E7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.025em; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+  .nav {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 14px 28px; display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 30;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; }
+  .mark { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 13px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .pill-hot { background: var(--hot-soft); color: var(--hot); }
+  .pill-good { background: var(--good-soft); color: var(--good); }
+  .pill-warm { background: var(--warm-soft); color: var(--warm); }
+  .pill-accent { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 34px 24px 70px; }
+  .hero {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+    padding: 34px 36px; margin-bottom: 24px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: center;
+  }
+  .eyebrow { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-bottom: 10px; }
+  .hero h1 { font-size: 32px; line-height: 1.15; margin-bottom: 12px; }
+  .hero p { color: var(--ink2); font-size: 14.5px; }
+  .cta-row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  button, .btn {
+    font-family: inherit; font-size: 13.5px; font-weight: 600; padding: 10px 18px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 7px; transition: .15s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: #AE4B20; }
+  .btn-dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .score-panel {
+    background: var(--subtle); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
+  }
+  .score-big { font-size: 46px; font-weight: 800; line-height: 1; color: var(--accent); }
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .mini-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; }
+  .mini-lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .mini-val { font-size: 15px; font-weight: 700; margin-top: 3px; }
+
+  .section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px 28px; margin-bottom: 22px; }
+  .sec-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
+  .sec-head h2 { font-size: 19px; }
+  .sec-head p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  /* Triggers */
+  .trigger {
+    border: 1px solid var(--border); border-left: 4px solid var(--hot); border-radius: 10px;
+    padding: 13px 16px; margin-bottom: 10px; background: var(--surface);
+  }
+  .trigger-HIGH { border-left-color: var(--accent); }
+  .trigger-MEDIUM { border-left-color: var(--warm); }
+
+  /* Competitor Table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; color: var(--muted); padding: 10px 12px; background: var(--subtle); border-bottom: 1px solid var(--border); }
+  td { padding: 12px; border-bottom: 1px solid var(--border); }
+  tr.you-row td { background: var(--accent-soft); font-weight: 600; }
+
+  /* ROI Calculator */
+  .slider-group { margin-bottom: 16px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .roi-box {
+    background: var(--ink); color: #F9F8F6; border-radius: 14px; padding: 22px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .roi-num { font-size: 38px; font-weight: 800; color: #F59E6C; line-height: 1.1; margin: 6px 0 14px; }
+
+  /* Embedded AI Receptionist Sandbox */
+  .chat-shell {
+    border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--bg);
+    display: flex; flex-direction: column; height: 420px;
+  }
+  .chat-top {
+    background: var(--ink); color: #fff; padding: 13px 16px;
+    display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+  }
+  .chat-msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .bubble { padding: 10px 14px; border-radius: 12px; font-size: 13.5px; max-width: 84%; line-height: 1.5; }
+  .bubble-bot { background: var(--surface); border: 1px solid var(--border); align-self: flex-start; }
+  .bubble-user { background: var(--accent); color: #fff; align-self: flex-end; }
+  .quick-prompts { display: flex; gap: 6px; padding: 0 14px 10px; flex-wrap: wrap; }
+  .q-chip { font-size: 11.5px; padding: 5px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; color: var(--ink2); }
+  .q-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chat-input-row { display: flex; gap: 8px; padding: 12px; background: var(--surface); border-top: 1px solid var(--border); }
+  .chat-input-row input { flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; font-size: 13.5px; outline: none; }
+  .chat-input-row input:focus { border-color: var(--accent); }
+
+  video { width: 100%; border-radius: 12px; border: 1px solid var(--border); }
+  @media (max-width: 860px) { .hero, .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="brand"><div class="mark">K</div><span>Kova GTM · Private Client Brief</span></div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <span class="pill pill-accent" id="nav-company-pill">Loading…</span>
+    <button class="btn-primary" id="top-book-btn" onclick="bookWalkthrough()">Book 15-Min Walkthrough</button>
+  </div>
+</nav>
+
+<div class="wrap" id="app">
+  <!-- HERO -->
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Prepared Exclusively For <span id="h-company-eyebrow">…</span></div>
+      <h1 id="h-title">Digital Conversion & AI Revenue Audit</h1>
+      <p id="h-summary">Analyzing your website, local competitors, and conversion leaks…</p>
+      <div class="cta-row">
+        <button class="btn-primary" onclick="bookWalkthrough()" id="hero-book-btn">Book 15-Min Walkthrough →</button>
+        <a class="btn" id="pdf-btn" href="#" target="_blank" style="display:none">Download Executive PDF ↗</a>
+        <a class="btn" href="#ai-sandbox">Try Your AI Receptionist ↓</a>
+      </div>
+      <div id="book-confirm" style="display:none;margin-top:12px;padding:10px 14px;border-radius:9px;background:var(--good-soft);color:var(--good);font-size:13px;font-weight:600">
+        ✓ Walkthrough request logged! Our team has been notified immediately and will send your calendar invite shortly.
+      </div>
+    </div>
+
+    <div class="score-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase">GTM Opportunity Score</span>
+        <span class="pill pill-hot" id="h-tier">HOT</span>
+      </div>
+      <div class="score-big mono" id="h-score">—</div>
+      <div class="score-grid">
+        <div class="mini-stat"><div class="mini-lbl">Est. Monthly Leak</div><div class="mini-val mono" id="h-leak" style="color:var(--good)">—</div></div>
+        <div class="mini-stat"><div class="mini-lbl">Site Speed (TTFB)</div><div class="mini-val mono" id="h-speed">—</div></div>
+        <div class="mini-stat"><div class="mini-lbl">Social Channels</div><div class="mini-val mono" id="h-socials">—</div></div>
+        <div class="mini-stat"><div class="mini-lbl">Review Footprint</div><div class="mini-val mono" id="h-reviews">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIGH-INTENT TRIGGERS + PITCH VIDEO -->
+  <div class="grid-2" style="margin-bottom:22px">
+    <div class="section" style="margin:0">
+      <div class="sec-head"><div><h2>Buying Triggers & Leaks Spotted</h2><p>High-priority signals detected across your funnel</p></div></div>
+      <div id="triggers-list"></div>
+    </div>
+    <div class="section" style="margin:0">
+      <div class="sec-head"><div><h2>25-Second Personalized Brief</h2><p>Recorded specifically for your team</p></div></div>
+      <div id="video-slot" style="color:var(--muted);font-size:13px">Personalized audit video will appear here once rendered.</div>
+    </div>
+  </div>
+
+  <!-- COMPETITOR X-RAY -->
+  <div class="section">
+    <div class="sec-head">
+      <div>
+        <h2>Local Competitor X-Ray</h2>
+        <p id="xray-fomo">Side-by-side conversion stack benchmark against nearby businesses in your market</p>
+      </div>
+    </div>
+    <div id="xray-table-wrap"></div>
+  </div>
+
+  <!-- INTERACTIVE ROI CALCULATOR -->
+  <div class="section">
+    <div class="sec-head">
+      <div>
+        <h2>Interactive Revenue Leak & ROI Calculator</h2>
+        <p>Drag the sliders to match your numbers and see what missed after-hours leads cost you</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div class="slider-group">
+          <div class="slider-head"><span>Monthly Website Visitors</span><span class="mono" id="v-vis">1,500</span></div>
+          <input type="range" id="s-vis" min="200" max="15000" step="100" value="1500" oninput="calcROI()" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-head"><span>Average Customer / Deal Value</span><span class="mono" id="v-val">$650</span></div>
+          <input type="range" id="s-val" min="100" max="10000" step="50" value="650" oninput="calcROI()" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-head"><span>Unanswered / After-Hours Inquiry Rate</span><span class="mono" id="v-miss">35%</span></div>
+          <input type="range" id="s-miss" min="10" max="75" step="5" value="35" oninput="calcROI()" />
+        </div>
+      </div>
+      <div class="roi-box">
+        <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:#A8A29E">Estimated Recoverable Monthly Revenue</div>
+        <div class="roi-num mono" id="roi-monthly">$6,825 / mo</div>
+        <div style="display:flex;gap:22px;font-size:13px;color:#D6D3D1">
+          <div><div style="font-size:11px;color:#A8A29E">Annual Impact</div><b class="mono" id="roi-annual">$81,900 / yr</b></div>
+          <div><div style="font-size:11px;color:#A8A29E">Est. Payback Period</div><b class="mono" id="roi-payback" style="color:#6EE7B7">~9 days</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMBEDDED LIVE AI RECEPTIONIST SANDBOX -->
+  <div class="section" id="ai-sandbox">
+    <div class="sec-head">
+      <div>
+        <h2>Try Your Own 24/7 AI Receptionist (Live Sandbox)</h2>
+        <p id="bot-sub">Pre-trained right now on your live website content — ask it anything a real customer would ask!</p>
+      </div>
+      <span class="pill pill-good">● LIVE ON YOUR SITE DATA</span>
+    </div>
+
+    <div class="chat-shell">
+      <div class="chat-top">
+        <b id="chat-header-title">AI Receptionist</b>
+        <span style="font-size:11.5px;opacity:.75">Responds in &lt; 2 seconds · 24/7</span>
+      </div>
+      <div class="chat-msgs" id="chat-msgs"></div>
+      <div class="quick-prompts">
+        <span class="q-chip" onclick="sendQuick('What services do you offer?')">What services do you offer?</span>
+        <span class="q-chip" onclick="sendQuick('Can I book an appointment for tomorrow afternoon?')">Book an appointment tomorrow</span>
+        <span class="q-chip" onclick="sendQuick('Are you open on weekends or accepting new clients?')">Accepting new clients?</span>
+      </div>
+      <div class="chat-input-row">
+        <input id="chat-input" placeholder="Test your AI receptionist as if you're a customer…" onkeydown="if(event.key==='Enter') sendChat()" />
+        <button class="btn-primary" onclick="sendChat()" id="chat-send-btn">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SLUG = window.location.pathname.split('/').filter(Boolean).pop();
+const IS_PREVIEW = new URLSearchParams(window.location.search).get('preview') === '1';
+let leadData = null;
+let chatHistory = [];
+
+async function init() {
+  const res = await fetch('/api/v3/microsite/' + encodeURIComponent(SLUG) + (IS_PREVIEW ? '?preview=1' : ''));
+  if (!res.ok) {
+    document.getElementById('app').innerHTML = '<div class="section"><h2>Microsite not found</h2><p>This private audit link may have expired.</p></div>';
+    return;
+  }
+  leadData = await res.json();
+  const e = leadData.enrichment || {};
+  document.title = `${leadData.company} — Private Growth Audit`;
+  document.getElementById('nav-company-pill').textContent = leadData.company + (IS_PREVIEW ? ' · Owner Preview (Not Counted)' : '');
+  document.getElementById('h-company-eyebrow').textContent = leadData.company;
+  document.getElementById('h-title').textContent = `How ${leadData.company} Can Capture More Bookings Automatically`;
+  document.getElementById('h-summary').textContent = e.ai_summary || `We audited ${leadData.domain || leadData.company} and identified high-leverage AI conversion wins.`;
+  document.getElementById('h-score').textContent = `${leadData.score || 0}/100`;
+  document.getElementById('h-tier').textContent = leadData.tier || 'HOT';
+  document.getElementById('h-leak').textContent = leadData.revenue_leak || '$3k - $7k/mo';
+  document.getElementById('h-speed').textContent = (e.ttfb_ms || 0) + ' ms';
+  document.getElementById('h-socials').textContent = Object.keys(e.socials || {}).length + ' active';
+  document.getElementById('h-reviews').textContent = (e.reviews_found || []).length + ' listings';
+
+  if (leadData.pdf_path) {
+    const pb = document.getElementById('pdf-btn');
+    pb.href = leadData.pdf_path;
+    pb.style.display = 'inline-flex';
+  }
+
+  // Triggers
+  const triggers = e.buying_triggers || [];
+  document.getElementById('triggers-list').innerHTML = triggers.length ? triggers.map(t => `
+    <div class="trigger trigger-${t.severity}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <b style="font-size:13.5px">${t.title}</b>
+        <span class="pill ${t.severity==='CRITICAL'?'pill-hot':'pill-warm'}">${t.badge}</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--ink2)">${t.detail}</div>
+    </div>`).join('') : (e.gaps || []).slice(0,3).map(g => `<div class="trigger trigger-HIGH"><b style="font-size:13px">${g}</b></div>`).join('');
+
+  // Video
+  if (leadData.video_path) {
+    document.getElementById('video-slot').innerHTML = `<video controls src="${leadData.video_path}"></video>`;
+  } else if (leadData.audio_path) {
+    document.getElementById('video-slot').innerHTML = `<audio controls style="width:100%" src="${leadData.audio_path}"></audio>`;
+  }
+
+  // Competitor X-Ray
+  const comps = e.competitors || [];
+  if (e.fomo_summary) document.getElementById('xray-fomo').textContent = e.fomo_summary;
+  const rows = [
+    {
+      isYou: true,
+      company: leadData.company + ' (You)',
+      domain: leadData.domain || '',
+      has_chat: e.has_chat_widget,
+      has_booking: e.has_booking_link,
+      ad_pixels: e.ad_pixels || [],
+      social_count: Object.keys(e.socials || {}).length,
+      ttfb_ms: e.ttfb_ms || 0
+    },
+    ...comps
+  ];
+  document.getElementById('xray-table-wrap').innerHTML = `
+    <table>
+      <thead><tr><th>Business</th><th>24/7 Chat</th><th>Online Booking</th><th>Retargeting Pixels</th><th>Socials</th><th>Speed</th></tr></thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr class="${r.isYou ? 'you-row' : ''}">
+            <td><div>${r.company}</div><div style="font-size:11px;color:var(--muted)">${r.domain || ''}</div></td>
+            <td>${r.has_chat ? '<span class="pill pill-good">✓ Active</span>' : '<span class="pill pill-hot">✕ Missing</span>'}</td>
+            <td>${r.has_booking ? '<span class="pill pill-good">✓ Active</span>' : '<span class="pill pill-hot">✕ Missing</span>'}</td>
+            <td>${(r.ad_pixels||[]).length ? r.ad_pixels.slice(0,2).join(', ') : '<span style="color:var(--muted)">None</span>'}</td>
+            <td class="mono">${r.social_count || 0}</td>
+            <td class="mono">${r.ttfb_ms || 0} ms</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+
+  // AI Receptionist welcome
+  document.getElementById('chat-header-title').textContent = `${leadData.company} · 24/7 AI Receptionist`;
+  document.getElementById('bot-sub').textContent = `Trained live on ${leadData.domain || leadData.company}'s website — test it just like a real customer.`;
+  appendMsg('bot', `Hi! Welcome to ${leadData.company}. I'm your 24/7 AI Receptionist demo — ask me about our services, hours, or try booking an appointment!`);
+  calcROI();
+}
+
+function calcROI() {
+  const vis = Number(document.getElementById('s-vis').value);
+  const val = Number(document.getElementById('s-val').value);
+  const miss = Number(document.getElementById('s-miss').value);
+  document.getElementById('v-vis').textContent = vis.toLocaleString();
+  document.getElementById('v-val').textContent = '$' + val.toLocaleString();
+  document.getElementById('v-miss').textContent = miss + '%';
+
+  // Assume 2% inquiry intent * missed% * 40% recoverable close rate
+  const recoveredClients = Math.max(1, Math.round(vis * 0.025 * (miss / 100) * 0.45));
+  const monthly = recoveredClients * val;
+  const annual = monthly * 12;
+  const paybackDays = Math.max(2, Math.round((1500 / Math.max(1, monthly)) * 30));
+  document.getElementById('roi-monthly').textContent = '$' + monthly.toLocaleString() + ' / mo';
+  document.getElementById('roi-annual').textContent = '$' + annual.toLocaleString() + ' / yr';
+  document.getElementById('roi-payback').textContent = '~' + paybackDays + ' days';
+}
+
+function appendMsg(who, text) {
+  const box = document.getElementById('chat-msgs');
+  const d = document.createElement('div');
+  d.className = 'bubble ' + (who === 'bot' ? 'bubble-bot' : 'bubble-user');
+  d.textContent = text;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+
+function sendQuick(text) {
+  document.getElementById('chat-input').value = text;
+  sendChat();
+}
+
+async function sendChat() {
+  const inp = document.getElementById('chat-input');
+  const msg = inp.value.trim();
+  if (!msg) return;
+  inp.value = '';
+  appendMsg('user', msg);
+  const btn = document.getElementById('chat-send-btn');
+  btn.disabled = true; btn.textContent = '…';
+  try {
+    const res = await fetch('/api/v3/microsite/' + encodeURIComponent(SLUG) + '/chat', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ message: msg, history: chatHistory })
+    });
+    const d = await res.json();
+    const reply = d.reply || 'Thanks! Let me help get you scheduled.';
+    chatHistory.push({ role: 'user', content: msg }, { role: 'assistant', content: reply });
+    appendMsg('bot', reply);
+  } catch (err) {
+    appendMsg('bot', 'Connection hiccup — please try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Send';
+  }
+}
+
+async function bookWalkthrough() {
+  await fetch('/api/v3/microsite/' + encodeURIComponent(SLUG) + '/book', { method: 'POST' });
+  document.getElementById('book-confirm').style.display = 'block';
+  document.getElementById('hero-book-btn').textContent = '✓ Walkthrough Requested';
+  document.getElementById('top-book-btn').textContent = '✓ Requested';
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,2403 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI GTM Engine &mdash; Revenue Command Center</title>
+<style>
+  :root {
+    --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+    --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Obsidian Glass (Default Dark) */
+    --bg: #07080b;
+    --bg-elev: rgba(14, 17, 23, 0.68);
+    --bg-elev-solid: #0f1218;
+    --bg-soft: rgba(255, 255, 255, 0.032);
+    --bg-hover: rgba(255, 255, 255, 0.06);
+    --bg-input: rgba(5, 7, 11, 0.62);
+    --border: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --specular: rgba(255, 255, 255, 0.09);
+    --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.85);
+    --shadow-sm: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+
+    --text: #f4f6fb;
+    --text-sec: #a1a9b8;
+    --text-dim: #697386;
+
+    --cta-bg: #f4f6fb;
+    --cta-text: #090b10;
+    --cta-shadow: 0 10px 28px -10px rgba(244, 246, 251, 0.35);
+
+    --accent: #6366f1;
+    --accent-soft: rgba(99, 102, 241, 0.14);
+    --accent-text: #a5b4fc;
+    --cyan: #22d3ee;
+
+    --ok: #10b981;
+    --ok-soft: rgba(16, 185, 129, 0.12);
+    --ok-border: rgba(16, 185, 129, 0.28);
+    --ok-text: #6ee7b7;
+
+    --hot: #f43f5e;
+    --hot-soft: rgba(244, 63, 94, 0.12);
+    --hot-border: rgba(244, 63, 94, 0.32);
+    --hot-text: #fda4af;
+
+    --warm: #f59e0b;
+    --warm-soft: rgba(245, 158, 11, 0.12);
+    --warm-border: rgba(245, 158, 11, 0.30);
+    --warm-text: #fcd34d;
+
+    --cold: #38bdf8;
+    --cold-soft: rgba(56, 189, 248, 0.11);
+    --cold-border: rgba(56, 189, 248, 0.28);
+    --cold-text: #7dd3fc;
+
+    --grid-dot: rgba(255, 255, 255, 0.055);
+    --aurora-1: rgba(99, 102, 241, 0.16);
+    --aurora-2: rgba(34, 211, 238, 0.09);
+    --aurora-3: rgba(16, 185, 129, 0.055);
+    --spot: rgba(255, 255, 255, 0.05);
+
+    --j-key: #93c5fd;
+    --j-str: #86efac;
+    --j-num: #fcd34d;
+    --j-bool: #f9a8d4;
+    --j-null: #94a3b8;
+  }
+
+  [data-theme="light"] {
+    --bg: #f4f5f8;
+    --bg-elev: rgba(255, 255, 255, 0.78);
+    --bg-elev-solid: #ffffff;
+    --bg-soft: rgba(15, 23, 42, 0.028);
+    --bg-hover: rgba(15, 23, 42, 0.055);
+    --bg-input: rgba(255, 255, 255, 0.88);
+    --border: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(15, 23, 42, 0.16);
+    --specular: rgba(255, 255, 255, 0.9);
+    --shadow: 0 20px 50px -24px rgba(15, 23, 42, 0.18);
+    --shadow-sm: 0 8px 20px -12px rgba(15, 23, 42, 0.12);
+
+    --text: #0f172a;
+    --text-sec: #475569;
+    --text-dim: #64748b;
+
+    --cta-bg: #0f172a;
+    --cta-text: #f8fafc;
+    --cta-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.42);
+
+    --accent: #4f46e5;
+    --accent-soft: rgba(79, 70, 229, 0.09);
+    --accent-text: #4338ca;
+    --cyan: #0891b2;
+
+    --ok-soft: rgba(16, 185, 129, 0.10);
+    --ok-border: rgba(16, 185, 129, 0.28);
+    --ok-text: #047857;
+
+    --hot-soft: rgba(244, 63, 94, 0.09);
+    --hot-border: rgba(244, 63, 94, 0.28);
+    --hot-text: #be123c;
+
+    --warm-soft: rgba(245, 158, 11, 0.10);
+    --warm-border: rgba(245, 158, 11, 0.30);
+    --warm-text: #b45309;
+
+    --cold-soft: rgba(2, 132, 199, 0.09);
+    --cold-border: rgba(2, 132, 199, 0.25);
+    --cold-text: #0369a1;
+
+    --grid-dot: rgba(15, 23, 42, 0.065);
+    --aurora-1: rgba(79, 70, 229, 0.08);
+    --aurora-2: rgba(6, 182, 212, 0.07);
+    --aurora-3: rgba(16, 185, 129, 0.05);
+    --spot: rgba(79, 70, 229, 0.045);
+
+    --j-key: #1d4ed8;
+    --j-str: #047857;
+    --j-num: #b45309;
+    --j-bool: #be185d;
+    --j-null: #64748b;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+    transition: background 0.35s ease, color 0.25s ease;
+  }
+
+  /* Subtle Architectural Ambient Backdrop */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 26px 26px;
+    mask-image: radial-gradient(ellipse 85% 65% at 50% 10%, #000 10%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 10%, #000 10%, transparent 78%);
+  }
+  .glow {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(110px);
+    animation: float 28s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  .glow-a { width: 680px; height: 420px; top: -180px; left: 8%; background: var(--aurora-1); }
+  .glow-b { width: 520px; height: 380px; top: 10%; right: -60px; background: var(--aurora-2); animation-duration: 34s; animation-delay: -8s; }
+  .glow-c { width: 560px; height: 320px; bottom: -160px; left: 30%; background: var(--aurora-3); animation-duration: 39s; animation-delay: -15s; }
+  @keyframes float {
+    0% { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(42px, 24px, 0); }
+  }
+
+  /* Shell */
+  .shell {
+    position: relative;
+    z-index: 1;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 18px 24px 56px;
+  }
+
+  /* Glass Surface */
+  .surface {
+    position: relative;
+    background: var(--bg-elev);
+    backdrop-filter: blur(26px) saturate(145%);
+    -webkit-backdrop-filter: blur(26px) saturate(145%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow), inset 0 1px 0 var(--specular);
+    transition: border-color 0.25s ease, background 0.35s ease;
+  }
+  .spot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), var(--spot), transparent 60%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .spot:hover::before { opacity: 1; }
+  .surface > * { position: relative; z-index: 1; }
+
+  /* Slim Top Navbar */
+  .navbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 58px;
+    padding: 9px 16px;
+    margin-bottom: 18px;
+    border-radius: 15px;
+    z-index: 30;
+  }
+  .nav-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .logo-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: var(--cta-bg);
+    color: var(--cta-text);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    flex-shrink: 0;
+  }
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .nav-brand h1 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .nav-sep { color: var(--text-dim); font-size: 13px; }
+  .nav-sub {
+    font-size: 12px;
+    color: var(--text-sec);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .live-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    color: var(--text-sec);
+  }
+  @media (max-width: 780px) { .nav-sub, .nav-sep { display: none; } }
+
+  .nav-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+
+  .health-wrap { position: relative; }
+  .nav-btn {
+    height: 33px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text-sec);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+  .nav-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg-hover); }
+  .nav-btn.icon-only { width: 33px; padding: 0; justify-content: center; }
+
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); flex-shrink: 0; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .dot.warn { background: var(--warm); box-shadow: 0 0 0 3px var(--warm-soft); }
+  .dot.err { background: var(--hot); box-shadow: 0 0 0 3px var(--hot-soft); }
+  .dot.pulse { animation: ping 1.6s ease-in-out infinite; }
+  @keyframes ping {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.88); }
+  }
+
+  /* Telemetry Popover */
+  .popover {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 292px;
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--bg-elev-solid);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    z-index: 60;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s var(--ease-spring);
+  }
+  .popover.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  .pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pop-head span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
+  .pop-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 12.5px;
+  }
+  .pop-label { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 500; }
+  .pop-val { font-family: var(--font-mono); font-size: 11px; color: var(--text-sec); }
+  .pop-links {
+    display: flex;
+    gap: 7px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .pop-links a { flex: 1; justify-content: center; }
+
+  /* Executive KPI Strip */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .metrics { grid-template-columns: 1fr; } }
+
+  .metric-card { padding: 14px 16px; border-radius: 14px; }
+  .metric-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .metric-label { font-size: 11.5px; font-weight: 600; color: var(--text-sec); }
+  .metric-icon { color: var(--text-dim); display: grid; place-items: center; }
+  .metric-main {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .metric-val {
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+  }
+  .metric-delta {
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    color: var(--text-dim);
+  }
+  .metric-delta.ok { color: var(--ok-text); }
+  .metric-delta.hot { color: var(--hot-text); }
+  .seg-meter {
+    margin-top: 10px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    display: flex;
+    overflow: hidden;
+    gap: 2px;
+  }
+  .seg-meter > span { height: 100%; border-radius: 999px; transition: width 0.6s var(--ease-spring); }
+  .seg-hot { background: var(--hot); }
+  .seg-warm { background: var(--warm); }
+  .seg-cold { background: var(--cold); }
+  .seg-ok { background: var(--ok); }
+
+  /* Main Split Workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: 372px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 1020px) { .workspace { grid-template-columns: 1fr; } }
+
+  /* Left Console */
+  .console { padding: 20px; position: sticky; top: 18px; }
+  @media (max-width: 1020px) { .console { position: static; } }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .panel-header h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .ghost-btn {
+    border: 0;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 3px 6px;
+    border-radius: 6px;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+  .ghost-btn:hover { color: var(--text); background: var(--bg-hover); }
+
+  /* Sliding Segmented Control */
+  .segmented {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .segmented.tabs-bar {
+    display: inline-flex;
+    grid-template-columns: none;
+    gap: 2px;
+    margin-bottom: 0;
+  }
+  .seg-indicator {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    border-radius: 8px;
+    background: var(--bg-elev-solid);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    transition: transform 0.32s var(--ease-spring), width 0.32s var(--ease-spring);
+    z-index: 0;
+    pointer-events: none;
+  }
+  .seg-btn {
+    position: relative;
+    z-index: 1;
+    border: 0;
+    background: transparent;
+    color: var(--text-sec);
+    padding: 7px 11px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: color 0.2s ease;
+    white-space: nowrap;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active { color: var(--text); }
+  .mini-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  /* Inputs */
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field { margin-top: 11px; }
+  .field label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-sec);
+    margin-bottom: 5px;
+  }
+  .inline-action {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-text);
+    cursor: pointer;
+  }
+  .inline-action:hover { text-decoration: underline; }
+  input, textarea {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  input::placeholder, textarea::placeholder { color: var(--text-dim); }
+  input:hover, textarea:hover { border-color: var(--border-strong); }
+  input:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  textarea { min-height: 92px; resize: vertical; line-height: 1.48; }
+
+  .signal-hint {
+    margin-top: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .signal-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .s-tag {
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    transition: all 0.2s;
+  }
+  .s-tag.on {
+    color: var(--ok-text);
+    background: var(--ok-soft);
+    border-color: var(--ok-border);
+  }
+
+  /* Crisp Vercel/Linear Primary CTA */
+  .run-btn {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    margin-top: 16px;
+    height: 43px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--cta-bg);
+    color: var(--cta-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    box-shadow: var(--cta-shadow);
+    transition: transform 0.18s var(--ease-spring), opacity 0.2s, box-shadow 0.2s;
+  }
+  .run-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(120, 130, 150, 0.22) 50%, transparent 75%);
+    transform: translateX(-110%);
+    transition: transform 0.65s ease;
+    pointer-events: none;
+  }
+  .run-btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .run-btn:hover:not(:disabled)::after { transform: translateX(110%); }
+  .run-btn:active:not(:disabled) { transform: translateY(0); }
+  .run-btn:disabled { opacity: 0.72; cursor: wait; }
+  .run-btn-left { display: inline-flex; align-items: center; gap: 8px; }
+  .kbd {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    opacity: 0.72;
+  }
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .console-foot {
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-dim);
+  }
+
+  /* Right Stage */
+  .stage { padding: 24px; min-height: 556px; }
+  .reveal { animation: reveal 0.38s var(--ease-spring) forwards; }
+  @keyframes reveal {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Idle Architecture & Quick Launch */
+  .idle-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.025em; }
+  .idle-copy { margin: 7px 0 0; font-size: 13.5px; color: var(--text-sec); line-height: 1.55; max-width: 620px; }
+
+  .flow-map {
+    margin-top: 24px;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .flow-step {
+    flex: 1 1 0;
+    min-width: 112px;
+    padding: 14px 12px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    transition: transform 0.24s var(--ease-spring), border-color 0.24s, background 0.24s;
+  }
+  .flow-step:hover { transform: translateY(-2px); border-color: var(--border-strong); background: var(--bg-hover); }
+  .flow-ic {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: var(--bg-elev-solid);
+    border: 1px solid var(--border);
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+  .flow-step h4 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: -0.01em; }
+  .flow-step p { margin: 3px 0 0; font-size: 10.5px; color: var(--text-dim); line-height: 1.38; }
+  .flow-conn {
+    width: 26px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .flow-line {
+    width: 100%;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, var(--border-strong) 0 4px, transparent 4px 8px);
+    animation: flowMove 1.4s linear infinite;
+  }
+  @keyframes flowMove {
+    from { background-position: 0 0; }
+    to { background-position: 16px 0; }
+  }
+  @media (max-width: 720px) {
+    .flow-map { flex-direction: column; gap: 8px; }
+    .flow-conn { display: none; }
+  }
+
+  .quick-label {
+    margin: 26px 0 10px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+  .quick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 720px) { .quick-grid { grid-template-columns: 1fr; } }
+  .quick-card {
+    text-align: left;
+    padding: 14px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text);
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.22s var(--ease-spring);
+  }
+  .quick-card:hover { transform: translateY(-2px); border-color: var(--border-strong); background: var(--bg-hover); }
+  .qc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .qc-co { font-size: 13px; font-weight: 700; letter-spacing: -0.01em; }
+  .qc-desc { font-size: 11.5px; color: var(--text-sec); line-height: 1.45; }
+  .qc-cta {
+    margin-top: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* Running Pipeline View */
+  .run-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .run-header h2 { margin: 0; font-size: 17px; letter-spacing: -0.02em; }
+  .elapsed-pill {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .bar-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 10%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--cyan), var(--ok));
+    transition: width 0.55s var(--ease-spring);
+  }
+  .run-stages { display: flex; flex-direction: column; gap: 9px; }
+  .run-stage {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    transition: all 0.25s ease;
+  }
+  .run-stage.active { border-color: var(--accent); background: var(--accent-soft); }
+  .run-stage.done { border-color: var(--ok-border); background: var(--ok-soft); }
+  .rs-left { display: flex; align-items: center; gap: 12px; }
+  .rs-ic {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--bg-elev-solid);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .run-stage.active .rs-ic { color: var(--accent-text); border-color: var(--accent); }
+  .run-stage.done .rs-ic { color: var(--ok-text); border-color: var(--ok-border); }
+  .run-stage h4 { margin: 0; font-size: 13px; font-weight: 600; }
+  .run-stage p { margin: 2px 0 0; font-size: 11.5px; color: var(--text-dim); }
+  .rs-tag { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-dim); }
+  .run-stage.active .rs-tag { color: var(--accent-text); }
+  .run-stage.done .rs-tag { color: var(--ok-text); }
+
+  .log-console {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--text-sec);
+    max-height: 130px;
+    overflow: auto;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text-sec);
+    white-space: nowrap;
+  }
+  .badge.hot { color: var(--hot-text); background: var(--hot-soft); border-color: var(--hot-border); }
+  .badge.warm { color: var(--warm-text); background: var(--warm-soft); border-color: var(--warm-border); }
+  .badge.cold { color: var(--cold-text); background: var(--cold-soft); border-color: var(--cold-border); }
+  .badge.ok { color: var(--ok-text); background: var(--ok-soft); border-color: var(--ok-border); }
+  .badge.warn { color: var(--warm-text); background: var(--warm-soft); border-color: var(--warm-border); }
+
+  /* Result Hero */
+  .res-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .res-id { display: flex; align-items: center; gap: 18px; flex: 1; min-width: 240px; }
+
+  .ring-wrap { position: relative; width: 96px; height: 96px; flex-shrink: 0; }
+  .ring-svg { width: 96px; height: 96px; transform: rotate(-90deg); }
+  .ring-ticks { fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 2 7.42; opacity: 0.55; }
+  .ring-track { fill: none; stroke: var(--bg-soft); stroke-width: 7; }
+  .ring-arc {
+    fill: none;
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 251.33;
+    stroke-dashoffset: 251.33;
+    transition: stroke-dashoffset 0.95s var(--ease-spring);
+  }
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ring-num { font-size: 26px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .ring-den { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-dim); margin-top: 2px; }
+
+  .lead-meta h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.025em; }
+  .lead-sub { margin: 4px 0 9px; font-size: 12.5px; color: var(--text-sec); display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .lead-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .hero-actions { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+
+  /* Compact Action Buttons */
+  .btn-sm {
+    height: 31px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text-sec);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+  .btn-sm:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg-hover); }
+  .btn-sm.primary { background: var(--cta-bg); color: var(--cta-text); border-color: transparent; }
+  .btn-sm.primary:hover { opacity: 0.9; }
+
+  /* Execution Trace Ribbon */
+  .trace-ribbon {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin: 16px 0 18px;
+  }
+  @media (max-width: 780px) { .trace-ribbon { grid-template-columns: repeat(2, 1fr); } }
+  .trace-item {
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+  }
+  .trace-top { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--text-sec); }
+  .trace-val { margin-top: 4px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Tabs Row */
+  .tabs-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; animation: reveal 0.25s var(--ease-spring); }
+
+  /* Cards inside Tabs */
+  .card {
+    padding: 16px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    margin-bottom: 12px;
+  }
+  .card.callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .card h3 {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-sec);
+  }
+  .card p { margin: 0; font-size: 13.5px; line-height: 1.58; color: var(--text); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .bullet-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .bullet-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 13px;
+    line-height: 1.48;
+    color: var(--text);
+  }
+  .bullet-mark {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-top: 7px;
+    flex-shrink: 0;
+    background: var(--hot);
+  }
+  .bullet-mark.ok { background: var(--ok); }
+
+  .sources-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  @media (max-width: 640px) { .sources-grid { grid-template-columns: 1fr; } }
+  .src-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--text);
+    text-decoration: none;
+    transition: all 0.2s ease;
+    min-width: 0;
+  }
+  .src-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .src-fav {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    flex-shrink: 0;
+  }
+  .src-text { min-width: 0; flex: 1; }
+  .src-host { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src-path { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Outreach Editor */
+  .compose-input {
+    font-weight: 600;
+    margin-bottom: 10px;
+    background: var(--bg-input);
+  }
+  .compose-area {
+    min-height: 170px;
+    line-height: 1.62;
+    font-size: 13.5px;
+    background: var(--bg-input);
+  }
+  .compose-area.dm { min-height: 86px; }
+  .composer-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-dim);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Slack/Discord Style Alert Preview */
+  .chat-mock {
+    display: flex;
+    gap: 11px;
+    padding: 13px;
+    border-radius: 11px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+  }
+  .chat-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .chat-body { min-width: 0; flex: 1; }
+  .chat-author { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .bot-tag {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .chat-text {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.58;
+    white-space: pre-wrap;
+    color: var(--text-sec);
+  }
+
+  /* CRM Sync Entities */
+  .crm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+  @media (max-width: 780px) { .crm-grid { grid-template-columns: 1fr; } }
+  .crm-card {
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+  }
+  .crm-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .crm-type { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); }
+  .crm-id { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--text); }
+  .crm-sub { margin-top: 5px; font-size: 11.5px; color: var(--text-sec); line-height: 1.45; }
+
+  /* Syntax Highlighted JSON */
+  .json-pre {
+    margin: 0;
+    padding: 14px;
+    border-radius: 11px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 11.8px;
+    line-height: 1.58;
+    max-height: 390px;
+    overflow: auto;
+    white-space: pre;
+    color: var(--text-sec);
+  }
+  .j-key { color: var(--j-key); }
+  .j-str { color: var(--j-str); }
+  .j-num { color: var(--j-num); }
+  .j-bool { color: var(--j-bool); }
+  .j-null { color: var(--j-null); }
+
+  .alert-err {
+    margin-top: 12px;
+    padding: 11px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--hot-border);
+    background: var(--hot-soft);
+    color: var(--hot-text);
+    font-size: 12.5px;
+    line-height: 1.48;
+  }
+
+  /* Bottom Attio-Style Pipeline Table */
+  .activity { margin-top: 18px; padding: 18px 20px; }
+  .act-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .act-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 680px; }
+  th {
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px;
+    font-size: 12.5px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+  tbody tr { cursor: pointer; transition: background 0.16s ease; }
+  tbody tr:hover { background: var(--bg-hover); }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.selected { background: var(--accent-soft); }
+  .tbl-lead { font-weight: 600; }
+  .tbl-email { font-size: 11px; color: var(--text-dim); font-family: var(--font-mono); }
+  .score-cell { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+  .mini-bar { width: 52px; height: 5px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; }
+  .mini-bar > span { display: block; height: 100%; border-radius: 999px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 80;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 11px;
+    background: var(--bg-elev-solid);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+    transition: all 0.25s var(--ease-spring);
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glow, .dot.pulse, .flow-line, .spinner { animation: none; }
+    .ring-arc, .bar-fill, .seg-indicator { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="backdrop">
+    <div class="glow glow-a"></div>
+    <div class="glow glow-b"></div>
+    <div class="glow glow-c"></div>
+    <div class="dots"></div>
+  </div>
+
+  <div class="shell">
+    <!-- Top Command Bar -->
+    <header class="surface navbar">
+      <div class="nav-left">
+        <div class="logo-mark">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div class="nav-brand">
+          <h1>AI GTM Engine</h1>
+          <span class="live-tag">v2.0</span>
+          <span class="nav-sep">/</span>
+          <span class="nav-sub">Inbound Qualification &amp; Revenue Automation</span>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <div class="health-wrap">
+          <button type="button" class="nav-btn" id="healthToggle" aria-expanded="false">
+            <span class="dot pulse" id="overallDot"></span>
+            <span id="overallText">Checking...</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="popover" id="healthPopover">
+            <div class="pop-head">
+              <span>System Telemetry</span>
+              <button type="button" class="ghost-btn" id="refreshHealthBtn">Refresh</button>
+            </div>
+            <div class="pop-row"><span class="pop-label"><span class="dot" id="dApi"></span>FastAPI Engine</span><span class="pop-val" id="vApi">&mdash;</span></div>
+            <div class="pop-row"><span class="pop-label"><span class="dot" id="dGroq"></span>Groq LLM</span><span class="pop-val" id="vGroq">&mdash;</span></div>
+            <div class="pop-row"><span class="pop-label"><span class="dot" id="dTavily"></span>Tavily Search</span><span class="pop-val" id="vTavily">&mdash;</span></div>
+            <div class="pop-row"><span class="pop-label"><span class="dot" id="dHubSpot"></span>HubSpot CRM</span><span class="pop-val" id="vHubSpot">&mdash;</span></div>
+            <div class="pop-row"><span class="pop-label"><span class="dot" id="dAlert"></span>Alert Webhook</span><span class="pop-val" id="vAlert">&mdash;</span></div>
+            <div class="pop-links">
+              <a class="btn-sm" href="/hubspot-check" target="_blank" rel="noopener noreferrer">Check Scopes</a>
+              <a class="btn-sm" href="/docs" target="_blank" rel="noopener noreferrer">API Docs</a>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="nav-btn" id="exportCsvNav" title="Export session leads as CSV">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>CSV</span>
+        </button>
+
+        <button type="button" class="nav-btn icon-only" id="themeToggle" title="Toggle light/dark theme" aria-label="Toggle theme">
+          <svg id="themeIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Executive KPI Strip -->
+    <section class="metrics">
+      <div class="surface spot metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Leads Processed</span>
+          <span class="metric-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        </div>
+        <div class="metric-main">
+          <span class="metric-val" id="mTotal">0</span>
+          <span class="metric-delta ok" id="mQualRate">0% qual</span>
+        </div>
+        <div class="seg-meter"><span class="seg-ok" id="barQual" style="width:0%"></span></div>
+      </div>
+
+      <div class="surface spot metric-card">
+        <div class="metric-top">
+          <span class="metric-label">HOT Pipeline</span>
+          <span class="metric-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c.5 4.5-3 6.5-3 10a5 5 0 0 0 10 0c0-3-2-5.5-2.5-7 1.5 1 4.5 3.5 4.5 8A9 9 0 1 1 6.5 6.2C8 4.8 10 3.5 12 2z"/></svg></span>
+        </div>
+        <div class="metric-main">
+          <span class="metric-val" id="mHot">0</span>
+          <span class="metric-delta hot" id="mDeals">0 deals</span>
+        </div>
+        <div class="seg-meter"><span class="seg-hot" id="barHot" style="width:0%"></span></div>
+      </div>
+
+      <div class="surface spot metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Average ICP Score</span>
+          <span class="metric-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+        </div>
+        <div class="metric-main">
+          <span class="metric-val" id="mAvgScore">&mdash;</span>
+          <span class="metric-delta" id="mMix">0H / 0W / 0C</span>
+        </div>
+        <div class="seg-meter">
+          <span class="seg-hot" id="mixHot" style="width:0%"></span>
+          <span class="seg-warm" id="mixWarm" style="width:0%"></span>
+          <span class="seg-cold" id="mixCold" style="width:0%"></span>
+        </div>
+      </div>
+
+      <div class="surface spot metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Avg Pipeline Time</span>
+          <span class="metric-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+        </div>
+        <div class="metric-main">
+          <span class="metric-val" id="mLatency">&mdash;</span>
+          <span class="metric-delta" id="mLastRun">No runs</span>
+        </div>
+        <div class="seg-meter"><span class="seg-cold" id="barLat" style="width:0%"></span></div>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Lead Console -->
+      <aside class="surface spot console">
+        <div class="panel-header">
+          <h2>Inbound Lead</h2>
+          <button type="button" class="ghost-btn" id="resetFormBtn">Clear form</button>
+        </div>
+
+        <div class="segmented" id="presetGroup">
+          <div class="seg-indicator" id="presetInd"></div>
+          <button type="button" class="seg-btn active" data-preset="hot"><span class="mini-dot" style="background:var(--hot)"></span>HOT</button>
+          <button type="button" class="seg-btn" data-preset="warm"><span class="mini-dot" style="background:var(--warm)"></span>WARM</button>
+          <button type="button" class="seg-btn" data-preset="cold"><span class="mini-dot" style="background:var(--cold)"></span>COLD</button>
+        </div>
+
+        <form id="leadForm" autocomplete="off">
+          <div class="row-2">
+            <div class="field">
+              <label for="name">Full Name</label>
+              <input id="name" required value="Sami Khan" placeholder="Alex Rivera" />
+            </div>
+            <div class="field">
+              <label for="role">Role / Title</label>
+              <input id="role" value="VP Engineering" placeholder="Head of Sales" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="email">
+              <span>Work Email</span>
+              <button type="button" class="inline-action" id="uniqueEmailBtn">+ Unique email</button>
+            </label>
+            <input id="email" type="email" required value="sami.test@systemsltd.com" placeholder="name@company.com" />
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="company">Company</label>
+              <input id="company" required value="Systems Limited" placeholder="Acme Corp" />
+            </div>
+            <div class="field">
+              <label for="website">Website</label>
+              <input id="website" value="systemsltd.com" placeholder="company.com" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="message">Inbound Message</label>
+            <textarea id="message" placeholder="Describe the prospect's project need, budget, or urgency...">We have an approved budget and want to deploy an AI lead qualification and HubSpot automation engine this quarter. Can we schedule a pricing call this week?</textarea>
+            <div class="signal-hint">
+              <span>Intent signals</span>
+              <div class="signal-tags" id="signalTags">
+                <span class="s-tag" id="tgRole">Role</span>
+                <span class="s-tag" id="tgWeb">Site</span>
+                <span class="s-tag" id="tgNeed">Timeline</span>
+                <span class="s-tag" id="tgBuy">Budget</span>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" id="submitBtn" class="run-btn">
+            <span class="run-btn-left">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span id="submitText">Run Pipeline</span>
+            </span>
+            <span class="kbd">Ctrl+Enter</span>
+          </button>
+        </form>
+
+        <div class="console-foot">
+          <span>n8n /webhook/gtm-lead</span>
+          <span id="routeBadge">LIVE</span>
+        </div>
+      </aside>
+
+      <!-- Right: Intelligence & Action Stage -->
+      <section class="surface spot stage" id="stage"></section>
+    </main>
+
+    <!-- Attio-Style Pipeline Activity Table -->
+    <section class="surface activity" id="activityWrap" style="display:none;">
+      <div class="act-head">
+        <h3>Pipeline Activity <span class="badge" id="actCount" style="margin-left:6px;">0</span></h3>
+        <div style="display:flex;gap:7px;">
+          <button type="button" class="btn-sm" id="exportCsvTable">Export CSV</button>
+          <button type="button" class="btn-sm" id="clearHistoryBtn">Clear</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Lead</th>
+              <th>Company</th>
+              <th>Score</th>
+              <th>Tier</th>
+              <th>CRM Sync</th>
+              <th>Alert</th>
+              <th>Latency</th>
+            </tr>
+          </thead>
+          <tbody id="actBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var HISTORY_KEY = 'gtm_demo_history_v1';
+  var THEME_KEY = 'gtm_demo_theme_v1';
+
+  var PRESETS = {
+    hot: {
+      name: 'Sami Khan',
+      role: 'VP Engineering',
+      email: 'sami.test@systemsltd.com',
+      company: 'Systems Limited',
+      website: 'systemsltd.com',
+      message: 'We have an approved budget and want to deploy an AI lead qualification and HubSpot automation engine this quarter. Can we schedule a pricing call this week?'
+    },
+    warm: {
+      name: 'Hira Malik',
+      role: 'Growth Manager',
+      email: 'hira.growth@arbisoft.com',
+      company: 'Arbisoft',
+      website: 'arbisoft.com',
+      message: 'We are exploring tools to speed up inbound lead research and follow-ups for our sales team over the next few months. Would love to see how your workflow operates.'
+    },
+    cold: {
+      name: 'Usman Student',
+      role: 'Student',
+      email: 'usman.browsing@example.com',
+      company: 'Personal Blog',
+      website: '',
+      message: 'Just browsing tutorials for a semester assignment. No budget, company, or buying timeline.'
+    }
+  };
+
+  var STAGES = [
+    { key: 'hook', title: 'Webhook', desc: 'Published n8n trigger' },
+    { key: 'research', title: 'Research', desc: 'Tavily web intelligence' },
+    { key: 'qualify', title: 'Qualify', desc: 'Groq ICP scoring agent' },
+    { key: 'crm', title: 'HubSpot', desc: 'Upsert, note & HOT deal' },
+    { key: 'alert', title: 'Outreach', desc: 'Alert & send-ready copy' }
+  ];
+
+  var STAGE_ICONS = [
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/></svg>',
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>'
+  ];
+
+  var currentEntry = null;
+  var selectedIdx = -1;
+  var runClock = null;
+  var runStepTimer = null;
+  var toastTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeUrl(u) {
+    try {
+      var p = new URL(String(u));
+      return (p.protocol === 'ht' + 'tps:' || p.protocol === 'ht' + 'tp:') ? p.href : '#';
+    } catch (e) { return '#'; }
+  }
+
+  function hostOf(u) {
+    try { return new URL(String(u)).hostname.replace(/^www\./, ''); }
+    catch (e) { return String(u).slice(0, 28); }
+  }
+
+  function pathOf(u) {
+    try {
+      var p = new URL(String(u));
+      return (p.pathname === '/' ? '' : p.pathname).slice(0, 38) || 'overview';
+    } catch (e) { return ''; }
+  }
+
+  function buildMailto(to, subject, body) {
+    return 'mail' + 'to:' + encodeURIComponent(to || '') +
+      '?subject=' + encodeURIComponent(subject || '') +
+      '&body=' + encodeURIComponent(body || '');
+  }
+
+  function toast(msg) {
+    var el = $('toast');
+    el.innerHTML = '<span class="dot ok"></span>' + esc(msg);
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function copyText(str, label) {
+    function ok() { toast(label || 'Copied to clipboard'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(str).then(ok).catch(function () { fbCopy(str, ok); });
+    } else { fbCopy(str, ok); }
+  }
+
+  function fbCopy(str, cb) {
+    var ta = document.createElement('textarea');
+    ta.value = str;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); if (cb) cb(); }
+    catch (e) { toast('Copy failed'); }
+    document.body.removeChild(ta);
+  }
+
+  function downloadFile(filename, content, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  /* Sliding Indicator Helper */
+  function moveIndicator(containerId, indId) {
+    var wrap = $(containerId);
+    var ind = $(indId);
+    if (!wrap || !ind) return;
+    var active = wrap.querySelector('.seg-btn.active');
+    if (!active) return;
+    ind.style.width = active.offsetWidth + 'px';
+    ind.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+  }
+
+  /* Theme */
+  function applyTheme(theme) {
+    var t = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+    var ic = $('themeIcon');
+    if (ic) {
+      if (t === 'light') {
+        ic.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+      } else {
+        ic.innerHTML = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+      }
+    }
+  }
+
+  /* Live Health */
+  function setTelRow(dotId, valId, state, text) {
+    var d = $(dotId);
+    var v = $(valId);
+    if (d) d.className = 'dot ' + state;
+    if (v) v.textContent = text;
+  }
+
+  function checkHealth() {
+    $('overallDot').className = 'dot pulse';
+    $('overallText').textContent = 'Checking...';
+    fetch('/health').then(function (r) { return r.json(); }).then(function (h) {
+      var coreOk = h.status === 'ok' && h.groq_configured && h.hubspot_configured;
+      var count = (h.status === 'ok' ? 1 : 0) + (h.groq_configured ? 1 : 0) + (h.tavily_configured ? 1 : 0) + (h.hubspot_configured ? 1 : 0) + (h.alert_webhook_configured ? 1 : 0);
+      $('overallDot').className = 'dot ' + (coreOk ? (count === 5 ? 'ok' : 'ok') : 'err');
+      $('overallText').textContent = coreOk ? (count + '/5 Online') : 'Check Config';
+      setTelRow('dApi', 'vApi', h.status === 'ok' ? 'ok' : 'err', h.model || 'ok');
+      setTelRow('dGroq', 'vGroq', h.groq_configured ? 'ok' : 'err', h.groq_configured ? 'ready' : 'missing');
+      setTelRow('dTavily', 'vTavily', h.tavily_configured ? 'ok' : 'warn', h.tavily_configured ? 'live search' : 'skipped');
+      setTelRow('dHubSpot', 'vHubSpot', h.hubspot_configured ? 'ok' : 'err', h.hubspot_configured ? 'connected' : 'missing');
+      setTelRow('dAlert', 'vAlert', h.alert_webhook_configured ? 'ok' : 'warn', h.alert_webhook_configured ? 'active' : 'optional');
+      $('routeBadge').textContent = coreOk ? 'LIVE' : 'DEGRADED';
+    }).catch(function () {
+      $('overallDot').className = 'dot err';
+      $('overallText').textContent = 'API Offline';
+      setTelRow('dApi', 'vApi', 'err', 'offline');
+      setTelRow('dGroq', 'vGroq', '', 'n/a');
+      setTelRow('dTavily', 'vTavily', '', 'n/a');
+      setTelRow('dHubSpot', 'vHubSpot', '', 'n/a');
+      setTelRow('dAlert', 'vAlert', '', 'n/a');
+      $('routeBadge').textContent = 'OFFLINE';
+    });
+  }
+
+  /* Live Form Readiness Hint */
+  function updateIntentHints() {
+    var role = ($('role').value || '').trim();
+    var web = ($('website').value || '').trim();
+    var msg = ($('message').value || '').toLowerCase();
+    $('tgRole').classList.toggle('on', role.length >= 3 && !/student|none/i.test(role));
+    $('tgWeb').classList.toggle('on', web.indexOf('.') > 0);
+    $('tgNeed').classList.toggle('on', /(quarter|week|month|asap|soon|q[1-4]|timeline|deploy|launch)/.test(msg));
+    $('tgBuy').classList.toggle('on', /(budget|pricing|price|quote|proposal|buy|approved|cost)/.test(msg));
+  }
+
+  /* History & Metrics */
+  function loadHistory() {
+    try {
+      var raw = localStorage.getItem(HISTORY_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) { return []; }
+  }
+
+  function saveHistory(arr) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(arr.slice(0, 20))); } catch (e) {}
+  }
+
+  function parseSec(str) {
+    var n = parseFloat(String(str || ''));
+    return isFinite(n) && n > 0 ? n : null;
+  }
+
+  function renderMetricsAndTable() {
+    var hist = loadHistory();
+    var total = hist.length;
+    var hot = 0, warm = 0, cold = 0, qual = 0, deals = 0, scoreSum = 0, latSum = 0, latCnt = 0;
+
+    for (var i = 0; i < total; i++) {
+      var d = hist[i].data || {};
+      var t = d.lead_tier || 'COLD';
+      if (t === 'HOT') hot++;
+      else if (t === 'WARM') warm++;
+      else cold++;
+      if (d.status === 'QUALIFIED_SAVED') qual++;
+      if (d.hubspot_deal_status === 'created') deals++;
+      scoreSum += Number(d.lead_score) || 0;
+      var s = parseSec(hist[i].elapsed);
+      if (s !== null) { latSum += s; latCnt++; }
+    }
+
+    $('mTotal').textContent = String(total);
+    var qPct = total ? Math.round((qual / total) * 100) : 0;
+    $('mQualRate').textContent = qPct + '% qual';
+    $('barQual').style.width = qPct + '%';
+
+    $('mHot').textContent = String(hot);
+    $('mDeals').textContent = deals + (deals === 1 ? ' deal' : ' deals');
+    $('barHot').style.width = (total ? Math.round((hot / total) * 100) : 0) + '%';
+
+    $('mAvgScore').textContent = total ? String(Math.round(scoreSum / total)) : '\u2014';
+    $('mMix').textContent = hot + 'H / ' + warm + 'W / ' + cold + 'C';
+    $('mixHot').style.width = (total ? (hot / total) * 100 : 0) + '%';
+    $('mixWarm').style.width = (total ? (warm / total) * 100 : 0) + '%';
+    $('mixCold').style.width = (total ? (cold / total) * 100 : 0) + '%';
+
+    if (latCnt) {
+      var avg = latSum / latCnt;
+      $('mLatency').textContent = avg.toFixed(1) + 's';
+      $('mLastRun').textContent = 'last ' + (hist[0].elapsed || '');
+      $('barLat').style.width = Math.min(100, Math.round((avg / 25) * 100)) + '%';
+    } else {
+      $('mLatency').textContent = '\u2014';
+      $('mLastRun').textContent = total ? 'legacy run' : 'No runs';
+      $('barLat').style.width = '0%';
+    }
+
+    var wrap = $('activityWrap');
+    var body = $('actBody');
+    $('actCount').textContent = String(total);
+    if (!total) { wrap.style.display = 'none'; return; }
+    wrap.style.display = 'block';
+
+    var rows = '';
+    for (var j = 0; j < total; j++) {
+      var item = hist[j];
+      var rd = item.data || {};
+      var tr = rd.lead_tier || 'COLD';
+      var tCls = tr.toLowerCase();
+      var sc = Math.max(0, Math.min(100, Number(rd.lead_score) || 0));
+      var col = tr === 'HOT' ? 'var(--hot)' : (tr === 'WARM' ? 'var(--warm)' : 'var(--cold)');
+      var crmTxt = rd.status === 'QUALIFIED_SAVED' ? (rd.hubspot_contact_action || 'synced') : 'skipped';
+      var crmCls = (crmTxt === 'created' || crmTxt === 'updated_existing') ? 'ok' : '';
+      var alTxt = rd.status === 'QUALIFIED_SAVED' ? (rd.alert_status || 'n/a') : 'n/a';
+      if (alTxt === 'skipped_no_webhook_url') alTxt = 'no webhook';
+
+      rows += '<tr data-row="' + j + '"' + (j === selectedIdx ? ' class="selected"' : '') + '>' +
+        '<td><div class="tbl-lead">' + esc(rd.lead_name || 'Unknown') + '</div><div class="tbl-email">' + esc(rd.lead_email || '') + '</div></td>' +
+        '<td>' + esc(rd.company || '') + '</td>' +
+        '<td><div class="score-cell"><div class="mini-bar"><span style="width:' + sc + '%;background:' + col + '"></span></div><span>' + sc + '</span></div></td>' +
+        '<td><span class="badge ' + esc(tCls) + '">' + esc(tr) + '</span></td>' +
+        '<td><span class="badge ' + crmCls + '">' + esc(crmTxt) + '</span></td>' +
+        '<td><span class="tbl-email">' + esc(alTxt) + '</span></td>' +
+        '<td><span class="tbl-email">' + esc(item.elapsed || '\u2014') + '</span></td>' +
+      '</tr>';
+    }
+    body.innerHTML = rows;
+  }
+
+  /* JSON Syntax Highlighter */
+  function highlightJson(obj) {
+    var raw = JSON.stringify(obj, null, 2) || '';
+    var re = /("(?:\\.|[^"\\])*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+    var out = '';
+    var last = 0;
+    var m;
+    while ((m = re.exec(raw)) !== null) {
+      out += esc(raw.slice(last, m.index));
+      var tok = m[0];
+      if (m[2]) {
+        var ci = tok.lastIndexOf(':');
+        out += '<span class="j-key">' + esc(tok.slice(0, ci)) + '</span>' + esc(tok.slice(ci));
+      } else {
+        var cls = 'j-num';
+        if (tok.charAt(0) === '"') cls = 'j-str';
+        else if (tok === 'true' || tok === 'false') cls = 'j-bool';
+        else if (tok === 'null') cls = 'j-null';
+        out += '<span class="' + cls + '">' + esc(tok) + '</span>';
+      }
+      last = re.lastIndex;
+    }
+    out += esc(raw.slice(last));
+    return out;
+  }
+
+  function emailHygieneCheck(subject, body) {
+    var combined = (subject || '') + '\n' + (body || '');
+    var bad = /\$[XY]\b|\[(?:Name|Company|Date|Your|Insert|TBD|Price)[^\]]*\]|\bTBD\b/i.test(combined);
+    var words = (body || '').trim() ? (body || '').trim().split(/\s+/).length : 0;
+    return { clean: !bad, words: words };
+  }
+
+  function buildMarkdownBrief(entry) {
+    var d = entry.data || {};
+    var lines = [
+      '# AI GTM Lead Brief: ' + (d.lead_name || 'Unknown') + ' (' + (d.company || '') + ')',
+      '',
+      '- **Tier & Score:** ' + (d.lead_tier || '') + ' (' + (d.lead_score || 0) + '/100)',
+      '- **Status:** ' + (d.status || ''),
+      '- **Email:** ' + (d.lead_email || ''),
+      '- **HubSpot Contact:** ' + (d.hubspot_contact_id || 'n/a') + ' (' + (d.hubspot_contact_action || 'n/a') + ')',
+      '- **HubSpot Note / Deal:** ' + (d.hubspot_note_status || 'n/a') + ' / ' + (d.hubspot_deal_status || 'n/a') + (d.hubspot_deal_id ? (' (ID: ' + d.hubspot_deal_id + ')') : ''),
+      '- **Latency:** ' + (entry.elapsed || 'n/a'),
+      '',
+      '## Company Summary',
+      d.company_summary || 'n/a',
+      '',
+      '## Recommended Action',
+      d.recommended_action || 'n/a',
+      ''
+    ];
+    if ((d.pain_points || []).length) {
+      lines.push('## Pain Points');
+      for (var i = 0; i < d.pain_points.length; i++) lines.push('- ' + d.pain_points[i]);
+      lines.push('');
+    }
+    if ((d.buying_signals || []).length) {
+      lines.push('## Buying Signals');
+      for (var j = 0; j < d.buying_signals.length; j++) lines.push('- ' + d.buying_signals[j]);
+      lines.push('');
+    }
+    lines.push('## Draft Email', '**Subject:** ' + (d.email_subject || ''), '', d.email_body || '');
+    if (d.linkedin_dm) lines.push('', '## LinkedIn DM', d.linkedin_dm);
+    return lines.join('\n');
+  }
+
+  function exportCsv() {
+    var hist = loadHistory();
+    if (!hist.length) { toast('No runs to export yet'); return; }
+    var cols = ['Name', 'Email', 'Company', 'Score', 'Tier', 'Status', 'ContactID', 'ContactAction', 'NoteStatus', 'DealStatus', 'DealID', 'AlertStatus', 'Latency'];
+    function q(v) {
+      var s = String(v === null || v === undefined ? '' : v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    var out = [cols.map(q).join(',')];
+    for (var i = 0; i < hist.length; i++) {
+      var d = hist[i].data || {};
+      out.push([
+        d.lead_name, d.lead_email, d.company, d.lead_score, d.lead_tier, d.status,
+        d.hubspot_contact_id, d.hubspot_contact_action, d.hubspot_note_status,
+        d.hubspot_deal_status, d.hubspot_deal_id, d.alert_status, hist[i].elapsed
+      ].map(q).join(','));
+    }
+    downloadFile('ai-gtm-leads.csv', out.join('\n'), 'text/csv;charset=utf-8');
+    toast('Exported ' + hist.length + ' lead(s) to CSV');
+  }
+
+  /* Views */
+  function renderIdle() {
+    var mapHtml = '';
+    for (var i = 0; i < STAGES.length; i++) {
+      mapHtml += '<div class="flow-step">' +
+        '<div class="flow-ic">' + STAGE_ICONS[i] + '</div>' +
+        '<h4>' + esc(STAGES[i].title) + '</h4>' +
+        '<p>' + esc(STAGES[i].desc) + '</p>' +
+      '</div>';
+      if (i < STAGES.length - 1) mapHtml += '<div class="flow-conn"><div class="flow-line"></div></div>';
+    }
+
+    $('stage').innerHTML =
+      '<div class="reveal">' +
+        '<h2 class="idle-title">Autonomous B2B Lead Qualification</h2>' +
+        '<p class="idle-copy">Submit any inbound prospect to trigger live web research, ICP scoring, duplicate-safe HubSpot CRM sync (contact, AI brief note, and auto-deal for HOT leads), sales alerts, and send-ready outbound messaging.</p>' +
+        '<div class="flow-map">' + mapHtml + '</div>' +
+        '<div class="quick-label">Quick Demo Scenarios</div>' +
+        '<div class="quick-grid">' +
+          '<button type="button" class="quick-card" data-quick="hot">' +
+            '<div class="qc-top"><span class="qc-co">Systems Limited</span><span class="badge hot">HOT</span></div>' +
+            '<div class="qc-desc">VP Engineering with approved budget &amp; quarter-end deadline. Tests full CRM upsert + Deal.</div>' +
+            '<span class="qc-cta">Load &amp; run &rarr;</span>' +
+          '</button>' +
+          '<button type="button" class="quick-card" data-quick="warm">' +
+            '<div class="qc-top"><span class="qc-co">Arbisoft</span><span class="badge warm">WARM</span></div>' +
+            '<div class="qc-desc">Growth Manager evaluating automation over coming months. Tests contact + AI note only.</div>' +
+            '<span class="qc-cta">Load &amp; run &rarr;</span>' +
+          '</button>' +
+          '<button type="button" class="quick-card" data-quick="cold">' +
+            '<div class="qc-top"><span class="qc-co">Personal Blog</span><span class="badge cold">COLD</span></div>' +
+            '<div class="qc-desc">Student browsing with zero budget or timeline. Proves clean NURTURE_ONLY routing.</div>' +
+            '<span class="qc-cta">Load &amp; run &rarr;</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function stopRunTimers() {
+    clearInterval(runClock);
+    clearInterval(runStepTimer);
+    runClock = null;
+    runStepTimer = null;
+  }
+
+  function renderRunning(payload) {
+    var html = '';
+    for (var i = 0; i < STAGES.length; i++) {
+      html += '<div class="run-stage" id="rs-' + i + '">' +
+        '<div class="rs-left">' +
+          '<div class="rs-ic" id="rsi-' + i + '">' + (i + 1) + '</div>' +
+          '<div><h4>' + esc(STAGES[i].title) + '</h4><p>' + esc(STAGES[i].desc) + '</p></div>' +
+        '</div>' +
+        '<span class="rs-tag" id="rst-' + i + '">pending</span>' +
+      '</div>';
+    }
+    $('stage').innerHTML =
+      '<div class="reveal">' +
+        '<div class="run-header">' +
+          '<h2>Qualifying ' + esc(payload.company || payload.name) + '&hellip;</h2>' +
+          '<span class="elapsed-pill" id="runElapsed">0.0s</span>' +
+        '</div>' +
+        '<div class="bar-track"><div class="bar-fill" id="barFill"></div></div>' +
+        '<div class="run-stages">' + html + '</div>' +
+        '<div class="log-console" id="runLog"></div>' +
+      '</div>';
+
+    var start = Date.now();
+    var step = 0;
+    var logs = [
+      'Dispatching POST /submit-demo to published n8n webhook',
+      'Searching Tavily web index for ' + (payload.company || 'prospect'),
+      'Running Groq ICP qualification & intent scoring agent',
+      'Syncing HubSpot CRM contact upsert, timeline note & deal check',
+      'Generating send-ready outbound email, LinkedIn DM & alert payload'
+    ];
+
+    function appendLog(msg) {
+      var box = $('runLog');
+      if (!box) return;
+      var t = ((Date.now() - start) / 1000).toFixed(1).padStart(4, '0');
+      box.innerHTML += '<div>[' + t + 's] ' + esc(msg) + '</div>';
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setStage(idx) {
+      $('barFill').style.width = Math.min(92, (idx + 1) * 18) + '%';
+      for (var i = 0; i < STAGES.length; i++) {
+        var el = $('rs-' + i);
+        var ic = $('rsi-' + i);
+        var tg = $('rst-' + i);
+        if (!el) continue;
+        if (i < idx) {
+          el.className = 'run-stage done';
+          ic.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
+          tg.textContent = 'done';
+        } else if (i === idx) {
+          el.className = 'run-stage active';
+          ic.innerHTML = '<div class="spinner" style="width:12px;height:12px;"></div>';
+          tg.textContent = 'running';
+        } else {
+          el.className = 'run-stage';
+          ic.textContent = String(i + 1);
+          tg.textContent = 'pending';
+        }
+      }
+      if (logs[idx]) appendLog(logs[idx]);
+    }
+
+    setStage(0);
+    runClock = setInterval(function () {
+      var e = $('runElapsed');
+      if (e) e.textContent = ((Date.now() - start) / 1000).toFixed(1) + 's';
+    }, 100);
+    runStepTimer = setInterval(function () {
+      if (step < STAGES.length - 1) {
+        step++;
+        setStage(step);
+      }
+    }, 2400);
+  }
+
+  function renderError(title, detail) {
+    $('stage').innerHTML =
+      '<div class="reveal">' +
+        '<h2 class="idle-title" style="color:var(--hot-text);font-size:19px;">' + esc(title) + '</h2>' +
+        '<div class="alert-err">' + esc(detail) + '</div>' +
+        '<p class="idle-copy" style="margin-top:14px;">Verify both <strong>uvicorn</strong> (port 8000) and <strong>n8n</strong> (port 5678, workflow <strong>Published</strong>) are active, then try again.</p>' +
+      '</div>';
+  }
+
+  function dotFor(val) {
+    var v = String(val || '');
+    if (v === 'created' || v === 'updated_existing' || v.indexOf('sent_') === 0) return 'ok';
+    if (v.indexOf('skipped') === 0 || !v || v === 'n/a') return 'warn';
+    return 'err';
+  }
+
+  function badgeClass(val) {
+    var s = dotFor(val);
+    return s === 'ok' ? 'ok' : (s === 'warn' ? 'warn' : 'hot');
+  }
+
+  function renderResult(entry) {
+    currentEntry = entry;
+    var d = entry.data || {};
+    var tier = d.lead_tier || 'COLD';
+    var tierCls = tier.toLowerCase();
+    var score = Math.max(0, Math.min(100, Number(d.lead_score) || 0));
+    var stroke = tier === 'HOT' ? 'var(--hot)' : (tier === 'WARM' ? 'var(--warm)' : 'var(--cold)');
+    var isQual = d.status === 'QUALIFIED_SAVED';
+    var srcCount = (d.research_sources || []).length;
+
+    var crmShort = isQual ? (d.hubspot_contact_action || 'synced') : 'skipped';
+    var alertShort = isQual ? (d.alert_status || 'n/a') : 'bypassed';
+    if (alertShort === 'skipped_no_webhook_url') alertShort = 'no webhook';
+
+    var traceHtml = '<div class="trace-ribbon">' +
+      '<div class="trace-item"><div class="trace-top"><span>01 Webhook</span><span class="dot ok"></span></div><div class="trace-val">received</div></div>' +
+      '<div class="trace-item"><div class="trace-top"><span>02 Research</span><span class="dot ' + (srcCount ? 'ok' : 'warn') + '"></span></div><div class="trace-val">' + (srcCount ? (srcCount + ' sources') : 'lead only') + '</div></div>' +
+      '<div class="trace-item"><div class="trace-top"><span>03 Qualify</span><span class="dot ok"></span></div><div class="trace-val">' + esc(tier) + ' (' + score + ')</div></div>' +
+      '<div class="trace-item"><div class="trace-top"><span>04 HubSpot</span><span class="dot ' + (isQual ? dotFor(d.hubspot_contact_action) : 'warn') + '"></span></div><div class="trace-val">' + esc(crmShort) + '</div></div>' +
+      '<div class="trace-item"><div class="trace-top"><span>05 Alert</span><span class="dot ' + (isQual ? dotFor(d.alert_status) : 'warn') + '"></span></div><div class="trace-val">' + esc(alertShort) + '</div></div>' +
+    '</div>';
+
+    var pains = (d.pain_points || []).map(function (p) {
+      return '<li><span class="bullet-mark"></span><span>' + esc(p) + '</span></li>';
+    }).join('');
+    var sigs = (d.buying_signals || []).map(function (s) {
+      return '<li><span class="bullet-mark ok"></span><span>' + esc(s) + '</span></li>';
+    }).join('');
+    var srcs = (d.research_sources || []).map(function (u) {
+      var host = hostOf(u);
+      return '<a class="src-card" href="' + esc(safeUrl(u)) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="src-fav">' + esc((host.charAt(0) || 'W').toUpperCase()) + '</span>' +
+        '<span class="src-text"><div class="src-host">' + esc(host) + '</div><div class="src-path">' + esc(pathOf(u)) + '</div></span>' +
+      '</a>';
+    }).join('');
+
+    var briefHtml =
+      (d.company_summary ? '<div class="card"><h3>Company Intelligence</h3><p>' + esc(d.company_summary) + '</p></div>' : '') +
+      (d.recommended_action ? '<div class="card callout"><h3>Recommended Next Action</h3><p>' + esc(d.recommended_action) + '</p></div>' : '') +
+      ((pains || sigs) ? (
+        '<div class="grid-2">' +
+          (pains ? '<div class="card"><h3>Pain Points</h3><ul class="bullet-list">' + pains + '</ul></div>' : '') +
+          (sigs ? '<div class="card"><h3>Buying Signals</h3><ul class="bullet-list">' + sigs + '</ul></div>' : '') +
+        '</div>'
+      ) : '') +
+      (srcs ? '<div class="card"><h3>Verified Web Sources (' + srcCount + ')</h3><div class="sources-grid">' + srcs + '</div></div>' : '');
+
+    var sub = d.email_subject || '';
+    var bod = d.email_body || '';
+    var dm = d.linkedin_dm || '';
+    var alertTxt = d.alert_preview || d.slack_summary || '';
+    var hyg = emailHygieneCheck(sub, bod);
+
+    var outreachHtml =
+      '<div class="card">' +
+        '<div class="card-head">' +
+          '<h3>Email Composer <span class="badge ' + (hyg.clean ? 'ok' : 'warn') + '" id="hygieneBadge" style="margin-left:6px;">' + (hyg.clean ? 'Send-Ready' : 'Review Placeholders') + '</span></h3>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<a class="btn-sm" id="mailtoLink" href="' + esc(buildMailto(d.lead_email || '', sub, bod)) + '">Open in Mail</a>' +
+            '<button type="button" class="btn-sm primary" data-copy="email">Copy Email</button>' +
+          '</div>' +
+        '</div>' +
+        '<input class="compose-input" id="editSubject" value="' + esc(sub) + '" aria-label="Email subject" />' +
+        '<textarea class="compose-area" id="editBody" aria-label="Email body">' + esc(bod) + '</textarea>' +
+        '<div class="composer-meta">' +
+          '<span id="wordCount">' + hyg.words + ' words &middot; To: ' + esc(d.lead_email || '') + '</span>' +
+          '<span>Editable before copy or mail launch</span>' +
+        '</div>' +
+      '</div>' +
+      (dm ? (
+        '<div class="card">' +
+          '<div class="card-head">' +
+            '<h3>LinkedIn DM</h3>' +
+            '<button type="button" class="btn-sm" data-copy="dm">Copy DM</button>' +
+          '</div>' +
+          '<textarea class="compose-area dm" id="editDm" aria-label="LinkedIn DM">' + esc(dm) + '</textarea>' +
+          '<div class="composer-meta"><span id="dmCount">' + dm.length + ' / 300 chars</span><span>Short warm touchpoint</span></div>' +
+        '</div>'
+      ) : '') +
+      (alertTxt ? (
+        '<div class="card">' +
+          '<div class="card-head">' +
+            '<h3>Sales Channel Alert Preview</h3>' +
+            '<button type="button" class="btn-sm" data-copy="alert">Copy Alert</button>' +
+          '</div>' +
+          '<div class="chat-mock">' +
+            '<div class="chat-avatar">GT</div>' +
+            '<div class="chat-body">' +
+              '<div class="chat-author">AI GTM Engine <span class="bot-tag">BOT</span></div>' +
+              '<div class="chat-text">' + esc(alertTxt) + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      ) : '');
+
+    var errList = [d.hubspot_error_detail, d.hubspot_note_detail, d.hubspot_deal_detail]
+      .filter(function (x) { return x && x !== 'ok' && x !== 'n/a'; });
+
+    var crmHtml = isQual ? (
+      '<div class="crm-grid">' +
+        '<div class="crm-card">' +
+          '<div class="crm-card-top"><span class="crm-type">Contact</span><span class="badge ' + badgeClass(d.hubspot_contact_action) + '">' + esc(d.hubspot_contact_action || 'n/a') + '</span></div>' +
+          '<div class="crm-id">' + esc(d.hubspot_contact_id || 'None') + '</div>' +
+          '<div class="crm-sub">' + esc(d.lead_name || '') + ' &middot; ' + esc(d.company || '') + '</div>' +
+        '</div>' +
+        '<div class="crm-card">' +
+          '<div class="crm-card-top"><span class="crm-type">Timeline Note</span><span class="badge ' + badgeClass(d.hubspot_note_status) + '">' + esc(d.hubspot_note_status || 'n/a') + '</span></div>' +
+          '<div class="crm-id">AI Brief</div>' +
+          '<div class="crm-sub">Summary, pain points, buying signals, draft email &amp; sources attached.</div>' +
+        '</div>' +
+        '<div class="crm-card">' +
+          '<div class="crm-card-top"><span class="crm-type">Sales Deal</span><span class="badge ' + badgeClass(d.hubspot_deal_status) + '">' + esc(d.hubspot_deal_status || 'n/a') + '</span></div>' +
+          '<div class="crm-id">' + esc(d.hubspot_deal_id || 'Not Created') + '</div>' +
+          '<div class="crm-sub">Auto-created when lead score reaches 80+ (HOT tier).</div>' +
+        '</div>' +
+      '</div>' +
+      (errList.map(function (m) { return '<div class="alert-err">' + esc(m) + '</div>'; }).join('')) +
+      '<div class="card" style="margin-top:12px;">' +
+        '<h3>Alert Webhook Status</h3>' +
+        '<p style="margin-top:6px;">Status: <span class="badge ' + badgeClass(d.alert_status) + '">' + esc(d.alert_status || 'n/a') + '</span></p>' +
+        (d.alert_status === 'skipped_no_webhook_url' ? '<p class="crm-sub" style="margin-top:8px;">Add <strong>ALERT_WEBHOOK_URL</strong> (Slack or Discord incoming webhook) to <strong>.env</strong> to turn this green &mdash; no server restart required.</p>' : '') +
+      '</div>'
+    ) : (
+      '<div class="card callout">' +
+        '<h3>CRM Sync Bypassed</h3>' +
+        '<p>This prospect scored <strong>' + score + '/100</strong> (&lt; 60 threshold), so HubSpot Contacts, Notes, Deals, and live Sales Alerts were intentionally skipped to keep your CRM noise-free.</p>' +
+      '</div>'
+    );
+
+    var jsonHtml =
+      '<div class="card">' +
+        '<div class="card-head">' +
+          '<h3>Structured Execution Output</h3>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<button type="button" class="btn-sm" data-copy="dljson">Download .json</button>' +
+            '<button type="button" class="btn-sm primary" data-copy="json">Copy JSON</button>' +
+          '</div>' +
+        '</div>' +
+        '<pre class="json-pre">' + highlightJson(d) + '</pre>' +
+      '</div>';
+
+    $('stage').innerHTML =
+      '<div class="reveal">' +
+        '<div class="res-hero">' +
+          '<div class="res-id">' +
+            '<div class="ring-wrap">' +
+              '<svg class="ring-svg" viewBox="0 0 100 100">' +
+                '<circle class="ring-ticks" cx="50" cy="50" r="46"></circle>' +
+                '<circle class="ring-track" cx="50" cy="50" r="40"></circle>' +
+                '<circle class="ring-arc" id="ringArc" cx="50" cy="50" r="40" style="stroke:' + stroke + '"></circle>' +
+              '</svg>' +
+              '<div class="ring-center">' +
+                '<div class="ring-num" id="ringNum">0</div>' +
+                '<div class="ring-den">/ 100</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="lead-meta">' +
+              '<h2>' + esc(d.lead_name || 'Unknown') + ' &mdash; ' + esc(d.company || '') + '</h2>' +
+              '<div class="lead-sub">' +
+                '<span>' + esc(d.lead_email || '') + '</span>' +
+                (entry.role ? ('<span>&middot;</span><span>' + esc(entry.role) + '</span>') : '') +
+                (entry.elapsed ? ('<span>&middot;</span><span>' + esc(entry.elapsed) + '</span>') : '') +
+              '</div>' +
+              '<div class="lead-badges">' +
+                '<span class="badge ' + esc(tierCls) + '">' + esc(tier) + ' LEAD</span>' +
+                '<span class="badge ' + (isQual ? 'ok' : 'cold') + '">' + esc(d.status || '') + '</span>' +
+                (isQual ? '<span class="badge ' + badgeClass(d.hubspot_contact_action) + '">CRM: ' + esc(crmShort) + '</span>' : '') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="hero-actions">' +
+            '<button type="button" class="btn-sm" data-copy="md">Copy Brief</button>' +
+            '<button type="button" class="btn-sm" data-copy="dljson">JSON</button>' +
+          '</div>' +
+        '</div>' +
+        traceHtml +
+        '<div class="tabs-row">' +
+          '<div class="segmented tabs-bar" id="resTabs">' +
+            '<div class="seg-indicator" id="resTabInd"></div>' +
+            '<button type="button" class="seg-btn active" data-tab="brief">Brief</button>' +
+            '<button type="button" class="seg-btn" data-tab="outreach">Outreach Studio</button>' +
+            '<button type="button" class="seg-btn" data-tab="crm">CRM Sync</button>' +
+            '<button type="button" class="seg-btn" data-tab="json">Payload</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="tab-pane active" id="pane-brief">' + briefHtml + '</div>' +
+        '<div class="tab-pane" id="pane-outreach">' + outreachHtml + '</div>' +
+        '<div class="tab-pane" id="pane-crm">' + crmHtml + '</div>' +
+        '<div class="tab-pane" id="pane-json">' + jsonHtml + '</div>' +
+      '</div>';
+
+    requestAnimationFrame(function () {
+      moveIndicator('resTabs', 'resTabInd');
+      var arc = $('ringArc');
+      if (arc) arc.style.strokeDashoffset = String(251.33 * (1 - score / 100));
+    });
+
+    var numEl = $('ringNum');
+    var t0 = performance.now();
+    function stepNum(now) {
+      var p = Math.min(1, (now - t0) / 820);
+      var eased = 1 - Math.pow(1 - p, 3);
+      if (numEl) numEl.textContent = String(Math.round(score * eased));
+      if (p < 1) requestAnimationFrame(stepNum);
+    }
+    requestAnimationFrame(stepNum);
+  }
+
+  function applyPreset(key) {
+    var p = PRESETS[key];
+    if (!p) return;
+    var btns = $('presetGroup').querySelectorAll('.seg-btn');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('active', btns[i].getAttribute('data-preset') === key);
+    }
+    moveIndicator('presetGroup', 'presetInd');
+    $('name').value = p.name;
+    $('role').value = p.role;
+    $('email').value = p.email;
+    $('company').value = p.company;
+    $('website').value = p.website;
+    $('message').value = p.message;
+    updateIntentHints();
+  }
+
+  /* Global Pointer Spotlight */
+  document.addEventListener('pointermove', function (e) {
+    var card = e.target.closest('.spot');
+    if (!card) return;
+    var r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+
+  /* Live Composer Updates */
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'editSubject' || e.target.id === 'editBody') {
+      var s = $('editSubject') ? $('editSubject').value : '';
+      var b = $('editBody') ? $('editBody').value : '';
+      var h = emailHygieneCheck(s, b);
+      var hb = $('hygieneBadge');
+      if (hb) {
+        hb.className = 'badge ' + (h.clean ? 'ok' : 'warn');
+        hb.textContent = h.clean ? 'Send-Ready' : 'Review Placeholders';
+      }
+      var wc = $('wordCount');
+      var em = (currentEntry && currentEntry.data && currentEntry.data.lead_email) || '';
+      if (wc) wc.textContent = h.words + ' words \u00b7 To: ' + em;
+      var ml = $('mailtoLink');
+      if (ml) ml.setAttribute('href', buildMailto(em, s, b));
+    } else if (e.target.id === 'editDm') {
+      var dc = $('dmCount');
+      if (dc) dc.textContent = e.target.value.length + ' / 300 chars';
+    } else if (e.target.form && e.target.form.id === 'leadForm') {
+      updateIntentHints();
+    }
+  });
+
+  /* Click Delegation */
+  document.addEventListener('click', function (e) {
+    /* Close health popover when clicking outside */
+    var pop = $('healthPopover');
+    if (pop && pop.classList.contains('open') && !e.target.closest('.health-wrap')) {
+      pop.classList.remove('open');
+      $('healthToggle').setAttribute('aria-expanded', 'false');
+    }
+
+    var pBtn = e.target.closest('[data-preset]');
+    if (pBtn) { applyPreset(pBtn.getAttribute('data-preset')); return; }
+
+    var qBtn = e.target.closest('[data-quick]');
+    if (qBtn) {
+      applyPreset(qBtn.getAttribute('data-quick'));
+      $('leadForm').requestSubmit();
+      return;
+    }
+
+    var tBtn = e.target.closest('[data-tab]');
+    if (tBtn) {
+      var name = tBtn.getAttribute('data-tab');
+      var btns = $('resTabs').querySelectorAll('.seg-btn');
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('active', btns[i] === tBtn);
+      moveIndicator('resTabs', 'resTabInd');
+      var panes = document.querySelectorAll('.tab-pane');
+      for (var j = 0; j < panes.length; j++) panes[j].classList.remove('active');
+      var tgt = $('pane-' + name);
+      if (tgt) tgt.classList.add('active');
+      return;
+    }
+
+    var cBtn = e.target.closest('[data-copy]');
+    if (cBtn && currentEntry) {
+      var mode = cBtn.getAttribute('data-copy');
+      var d = currentEntry.data || {};
+      if (mode === 'email') {
+        var s = $('editSubject') ? $('editSubject').value : (d.email_subject || '');
+        var b = $('editBody') ? $('editBody').value : (d.email_body || '');
+        copyText('Subject: ' + s + '\n\n' + b, 'Email draft copied');
+      } else if (mode === 'dm') {
+        var dm = $('editDm') ? $('editDm').value : (d.linkedin_dm || '');
+        copyText(dm, 'LinkedIn DM copied');
+      } else if (mode === 'alert') {
+        copyText(d.alert_preview || d.slack_summary || '', 'Alert payload copied');
+      } else if (mode === 'md') {
+        copyText(buildMarkdownBrief(currentEntry), 'Markdown brief copied');
+      } else if (mode === 'json') {
+        copyText(JSON.stringify(d, null, 2), 'JSON payload copied');
+      } else if (mode === 'dljson') {
+        var slug = String(d.company || d.lead_name || 'lead').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        downloadFile('gtm-' + slug + '.json', JSON.stringify(d, null, 2), 'application/json');
+        toast('Downloaded JSON brief');
+      }
+      return;
+    }
+
+    var row = e.target.closest('tr[data-row]');
+    if (row) {
+      var idx = Number(row.getAttribute('data-row'));
+      var hist = loadHistory();
+      if (hist[idx]) {
+        selectedIdx = idx;
+        renderMetricsAndTable();
+        renderResult(hist[idx]);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  });
+
+  $('healthToggle').addEventListener('click', function () {
+    var open = $('healthPopover').classList.toggle('open');
+    $('healthToggle').setAttribute('aria-expanded', String(open));
+  });
+
+  $('refreshHealthBtn').addEventListener('click', function () {
+    checkHealth();
+    toast('Telemetry refreshed');
+  });
+
+  $('themeToggle').addEventListener('click', function () {
+    var cur = document.documentElement.getAttribute('data-theme');
+    applyTheme(cur === 'light' ? 'dark' : 'light');
+  });
+
+  $('uniqueEmailBtn').addEventListener('click', function () {
+    var val = ($('email').value || 'lead@systemsltd.com').trim();
+    var parts = val.split('@');
+    var local = (parts[0] || 'lead').split('+')[0];
+    var dom = parts[1] || 'systemsltd.com';
+    $('email').value = local + '+' + Math.floor(1000 + Math.random() * 9000) + '@' + dom;
+    toast('Unique test email generated');
+  });
+
+  $('resetFormBtn').addEventListener('click', function () {
+    $('name').value = '';
+    $('role').value = '';
+    $('email').value = '';
+    $('company').value = '';
+    $('website').value = '';
+    $('message').value = '';
+    updateIntentHints();
+    $('name').focus();
+  });
+
+  $('exportCsvNav').addEventListener('click', exportCsv);
+  $('exportCsvTable').addEventListener('click', exportCsv);
+
+  $('clearHistoryBtn').addEventListener('click', function () {
+    saveHistory([]);
+    selectedIdx = -1;
+    currentEntry = null;
+    renderMetricsAndTable();
+    renderIdle();
+    toast('Pipeline activity cleared');
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      $('healthPopover').classList.remove('open');
+      $('healthToggle').setAttribute('aria-expanded', 'false');
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !$('submitBtn').disabled) {
+      e.preventDefault();
+      $('leadForm').requestSubmit();
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    moveIndicator('presetGroup', 'presetInd');
+    moveIndicator('resTabs', 'resTabInd');
+  });
+
+  $('leadForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('submitBtn');
+    var txt = $('submitText');
+    btn.disabled = true;
+    txt.textContent = 'Running...';
+
+    var payload = {
+      name: $('name').value.trim(),
+      role: $('role').value.trim(),
+      email: $('email').value.trim(),
+      company: $('company').value.trim(),
+      website: $('website').value.trim(),
+      message: $('message').value.trim()
+    };
+
+    renderRunning(payload);
+    var started = Date.now();
+
+    fetch('/submit-demo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (resp) {
+      return resp.json().then(function (data) { return { ok: resp.ok, data: data }; });
+    }).then(function (res) {
+      stopRunTimers();
+      var elapsed = ((Date.now() - started) / 1000).toFixed(1) + 's';
+      if (!res.ok) {
+        renderError('Pipeline Execution Error', res.data.detail || JSON.stringify(res.data));
+        return;
+      }
+      if (!res.data.status && res.data.message) {
+        renderError('n8n Webhook Configuration', res.data.message + ' Confirm Lead Webhook Respond mode is lastNode.');
+        return;
+      }
+      var entry = { elapsed: elapsed, role: payload.role, website: payload.website, data: res.data };
+      var hist = loadHistory();
+      hist.unshift(entry);
+      saveHistory(hist);
+      selectedIdx = 0;
+      renderMetricsAndTable();
+      renderResult(entry);
+      toast((res.data.lead_tier || 'Lead') + ' processed in ' + elapsed);
+    }).catch(function (err) {
+      stopRunTimers();
+      renderError('Network Error', err && err.message ? err.message : String(err));
+    }).finally(function () {
+      btn.disabled = false;
+      txt.textContent = 'Run Pipeline';
+    });
+  });
+
+  /* Boot */
+  var savedTheme = 'dark';
+  try { savedTheme = localStorage.getItem(THEME_KEY) || 'dark'; } catch (e) {}
+  applyTheme(savedTheme);
+  checkHealth();
+  updateIntentHints();
+  renderMetricsAndTable();
+
+  var existing = loadHistory();
+  if (existing.length) {
+    selectedIdx = 0;
+    renderResult(existing[0]);
+  } else {
+    renderIdle();
+  }
+  requestAnimationFrame(function () {
+    moveIndicator('presetGroup', 'presetInd');
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,509 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI GTM Engine — Autonomous Outbound OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root[data-theme="dark"] {
+    --bg: #05070e; --surface: rgba(14, 18, 32, 0.72); --surface-strong: rgba(18, 24, 42, 0.92);
+    --surface-2: rgba(255, 255, 255, 0.035); --surface-hover: rgba(255, 255, 255, 0.065);
+    --border: rgba(255, 255, 255, 0.08); --border-bright: rgba(255, 255, 255, 0.16);
+    --text: #f8fafc; --text-2: #cbd5e1; --muted: #7c8aa5;
+    --accent: #6366f1; --accent-2: #a5b4fc; --cyan: #22d3ee;
+    --emerald: #10b981; --amber: #f59e0b; --rose: #f43f5e;
+    --input-bg: rgba(7, 10, 18, 0.85); --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  }
+  :root[data-theme="light"] {
+    --bg: #eef2f9; --surface: rgba(255, 255, 255, 0.78); --surface-strong: rgba(255, 255, 255, 0.96);
+    --surface-2: rgba(15, 23, 42, 0.035); --surface-hover: rgba(15, 23, 42, 0.06);
+    --border: rgba(15, 23, 42, 0.08); --border-bright: rgba(15, 23, 42, 0.16);
+    --text: #0f172a; --text-2: #334155; --muted: #64748b;
+    --accent: #4f46e5; --accent-2: #4338ca; --cyan: #0891b2;
+    --emerald: #059669; --amber: #d97706; --rose: #e11d48;
+    --input-bg: rgba(255, 255, 255, 0.95); --shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+  }
+  * { box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  .aurora { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .orb { position: absolute; border-radius: 50%; filter: blur(95px); opacity: 0.38; animation: float 16s ease-in-out infinite alternate; }
+  .orb-1 { width: 520px; height: 520px; background: #4f46e5; top: -180px; right: -80px; }
+  .orb-2 { width: 420px; height: 420px; background: #0891b2; bottom: -140px; left: 12%; animation-delay: -5s; opacity: 0.24; }
+  .orb-3 { width: 320px; height: 320px; background: #10b981; top: 38%; right: 26%; animation-delay: -9s; opacity: 0.14; }
+  @keyframes float { from { transform: translate(0, 0) scale(1); } to { transform: translate(-35px, 28px) scale(1.08); } }
+  .app { position: relative; z-index: 1; display: grid; grid-template-columns: 74px 1fr; min-height: 100vh; }
+  aside { display: flex; flex-direction: column; align-items: center; padding: 18px 0; border-right: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(22px); position: sticky; top: 0; height: 100vh; gap: 14px; }
+  .brand-mark { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(135deg, #6366f1, #22d3ee); color: #fff; font-weight: 800; font-size: 18px; box-shadow: 0 10px 28px rgba(99,102,241,0.45); margin-bottom: 10px; }
+  .nav-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); border: 1px solid transparent; background: transparent; cursor: pointer; text-decoration: none; font-size: 18px; transition: 0.18s; }
+  .nav-icon:hover { color: var(--text); background: var(--surface-hover); border-color: var(--border); }
+  .nav-icon.active { color: var(--accent-2); background: rgba(99,102,241,0.16); border-color: rgba(99,102,241,0.38); }
+  .spacer { flex: 1; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 16px 28px; border-bottom: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(20px); position: sticky; top: 0; z-index: 30; }
+  .h-title { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .v-chip { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(34,211,238,0.2)); border: 1px solid rgba(99,102,241,0.4); color: var(--accent-2); }
+  .h-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .h-right { display: flex; align-items: center; gap: 10px; }
+  .status-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(16,185,129,0.35); background: rgba(16,185,129,0.12); color: var(--emerald); }
+  .status-pill.warn { border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.12); color: var(--amber); }
+  .status-pill.err { border-color: rgba(244,63,94,0.35); background: rgba(244,63,94,0.12); color: var(--rose); }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; animation: blink 1.8s infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .ghost-btn { padding: 7px 13px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 500; cursor: pointer; text-decoration: none; }
+  .content { padding: 22px 28px 40px; max-width: 1480px; width: 100%; margin: 0 auto; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; backdrop-filter: blur(20px); box-shadow: var(--shadow); }
+.stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+  .step { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+  .step.done { border-color: rgba(16,185,129,0.4); color: var(--text); background: rgba(16,185,129,0.08); }
+  .step.active { border-color: rgba(99,102,241,0.55); color: var(--text); background: rgba(99,102,241,0.14); }
+  .step-num { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
+  .step.done .step-num { background: var(--emerald); color: #fff; border: none; }
+  .step.active .step-num { background: var(--accent); color: #fff; border: none; }
+  .grid { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+  .glass { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px; backdrop-filter: blur(24px); box-shadow: var(--shadow); }
+  .card-title { font-size: 14px; font-weight: 700; margin: 0 0 4px; }
+  .card-desc { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin: 12px 0 5px; text-transform: uppercase; }
+  input { width: 100%; padding: 11px 13px; border-radius: 11px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 13px; outline: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { font-size: 11px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); cursor: pointer; }
+  .btn-main { width: 100%; margin-top: 14px; padding: 12px 16px; border-radius: 12px; border: none; background: linear-gradient(135deg, #6366f1, #4f46e5 55%, #0891b2); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 10px 26px rgba(99,102,241,0.38); }
+  .btn-call { width: 100%; margin-top: 14px; padding: 13px 18px; border-radius: 12px; border: none; background: linear-gradient(135deg, #059669, #10b981); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .lead-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; }
+  .lead-card { padding: 13px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface-2); }
+  .lead-card.active { border-color: var(--accent); background: rgba(99,102,241,0.14); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .audit-btn { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(99,102,241,0.45); background: rgba(99,102,241,0.18); color: var(--accent-2); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .hero { display: flex; align-items: center; gap: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .ring-wrap { position: relative; width: 74px; height: 74px; flex-shrink: 0; }
+  .ring-text { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+  .hero-name { font-size: 20px; font-weight: 800; }
+  .hero-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .badge { font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; border: 1px solid var(--border); }
+  .badge.high { color: var(--rose); border-color: rgba(244,63,94,0.4); background: rgba(244,63,94,0.12); }
+  .badge.med { color: var(--amber); border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.12); }
+  .badge.ok { color: var(--emerald); border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.12); }
+  .tabs { display: flex; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); margin: 16px 0; }
+  .tab { flex: 1; text-align: center; padding: 9px 10px; border-radius: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  .tab.active { background: var(--surface-strong); color: var(--text); font-weight: 600; }
+  .summary-box { padding: 15px 17px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface-2); font-size: 13px; line-height: 1.65; color: var(--text-2); }
+  .need-card { padding: 14px 16px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface-2); margin-top: 10px; }
+  .matrix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .tile { padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); text-decoration: none; color: var(--text); display: flex; flex-direction: column; gap: 4px; }
+  .tile.found { border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.08); }
+  .tile.miss { opacity: 0.6; border-style: dashed; }
+  .tech-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+  .tech-item { padding: 12px 14px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); display: flex; justify-content: space-between; font-size: 12px; }
+  .script-card { padding: 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--input-bg); font-size: 13px; line-height: 1.65; }
+  .s-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--cyan); margin-top: 12px; }
+  .s-lbl:first-child { margin-top: 0; }
+  .wave { display: flex; align-items: center; gap: 3px; height: 22px; }
+  .bar { width: 3px; background: var(--emerald); border-radius: 2px; animation: wave 1s ease-in-out infinite; }
+  @keyframes wave { 0%,100% { height: 5px; } 50% { height: 20px; } }
+  .bubble { padding: 10px 13px; border-radius: 11px; margin-top: 8px; font-size: 12px; background: var(--surface-strong); border: 1px solid var(--border); }
+  .bubble.agent { border-left: 3px solid var(--accent); }
+  .bubble.prospect { border-left: 3px solid var(--emerald); }
+  pre { background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 11px; overflow-x: auto; max-height: 440px; color: var(--text-2); }
+  .empty { text-align: center; padding: 70px 24px; color: var(--muted); font-size: 13px; }
+  .shimmer { height: 18px; border-radius: 8px; margin-bottom: 10px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-hover) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: sh 1.3s infinite; }
+  @keyframes sh { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+  .step { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; color: var(--muted); backdrop-filter: blur(16px); }
+  .step.done { border-color: rgba(16,185,129,0.4); color: var(--text); background: rgba(16,185,129,0.08); }
+  .step.active { border-color: rgba(99,102,241,0.55); color: var(--text); background: rgba(99,102,241,0.14); }
+  .step-num { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
+  .step.done .step-num { background: var(--emerald); color: #fff; border: none; }
+  .step.active .step-num { background: var(--accent); color: #fff; border: none; }
+  .grid { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+  .glass { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px; backdrop-filter: blur(24px); box-shadow: var(--shadow); }
+  .card-title { font-size: 14px; font-weight: 700; margin: 0 0 4px; }
+  .card-desc { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin: 12px 0 5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  input { width: 100%; padding: 11px 13px; border-radius: 11px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 13px; outline: none; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,0.2); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { font-size: 11px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); cursor: pointer; }
+  .chip:hover { border-color: var(--accent); background: rgba(99,102,241,0.16); color: var(--accent-2); }
+  .btn-main { width: 100%; margin-top: 14px; padding: 12px 16px; border-radius: 12px; border: none; background: linear-gradient(135deg, #6366f1, #4f46e5 55%, #0891b2); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 10px 26px rgba(99,102,241,0.38); }
+  .btn-call { width: 100%; margin-top: 14px; padding: 13px 18px; border-radius: 12px; border: none; background: linear-gradient(135deg, #059669, #10b981); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .lead-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; }
+  .lead-card { padding: 13px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface-2); }
+  .lead-card.active { border-color: var(--accent); background: rgba(99,102,241,0.14); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .audit-btn { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(99,102,241,0.45); background: rgba(99,102,241,0.18); color: var(--accent-2); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .hero { display: flex; align-items: center; gap: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .ring-wrap { position: relative; width: 74px; height: 74px; flex-shrink: 0; }
+  .ring-text { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+  .hero-name { font-size: 20px; font-weight: 800; }
+  .hero-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .badge { font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; border: 1px solid var(--border); }
+  .badge.high { color: var(--rose); border-color: rgba(244,63,94,0.4); background: rgba(244,63,94,0.12); }
+  .badge.med { color: var(--amber); border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.12); }
+  .badge.ok { color: var(--emerald); border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.12); }
+  .tabs { display: flex; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); margin: 16px 0; }
+  .tab { flex: 1; text-align: center; padding: 9px 10px; border-radius: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  .tab.active { background: var(--surface-strong); color: var(--text); font-weight: 600; }
+  .summary-box { padding: 15px 17px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface-2); font-size: 13px; line-height: 1.65; color: var(--text-2); }
+  .need-card { padding: 14px 16px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface-2); margin-top: 10px; }
+  .matrix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .tile { padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); text-decoration: none; color: var(--text); display: flex; flex-direction: column; gap: 4px; }
+  .tile.found { border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.08); }
+  .tile.miss { opacity: 0.6; border-style: dashed; }
+  .tech-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+  .tech-item { padding: 12px 14px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); display: flex; justify-content: space-between; font-size: 12px; }
+  .script-card { padding: 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--input-bg); font-size: 13px; line-height: 1.65; }
+  .s-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--cyan); margin-top: 12px; }
+  .s-lbl:first-child { margin-top: 0; }
+  .wave { display: flex; align-items: center; gap: 3px; height: 22px; }
+  .bar { width: 3px; background: var(--emerald); border-radius: 2px; animation: wave 1s ease-in-out infinite; }
+  @keyframes wave { 0%,100% { height: 5px; } 50% { height: 20px; } }
+  .bubble { padding: 10px 13px; border-radius: 11px; margin-top: 8px; font-size: 12px; background: var(--surface-strong); border: 1px solid var(--border); }
+  .bubble.agent { border-left: 3px solid var(--accent); }
+  .bubble.prospect { border-left: 3px solid var(--emerald); }
+  pre { background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 11px; overflow-x: auto; max-height: 440px; color: var(--text-2); }
+  .empty { text-align: center; padding: 70px 24px; color: var(--muted); font-size: 13px; }
+  .shimmer { height: 18px; border-radius: 8px; margin-bottom: 10px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-hover) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: sh 1.3s infinite; }
+  @keyframes sh { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.stepper{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+.step{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--border);font-size:12px;color:var(--muted);backdrop-filter:blur(16px)}
+.step.done{border-color:rgba(16,185,129,.4);color:var(--text);background:rgba(16,185,129,.08)}
+.step.active{border-color:rgba(99,102,241,.55);color:var(--text);background:rgba(99,102,241,.14)}
+.step-num{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--surface-2);border:1px solid var(--border)}
+.step.done .step-num{background:var(--emerald);color:#fff;border:none}
+.step.active .step-num{background:var(--accent);color:#fff;border:none}
+.grid{display:grid;grid-template-columns:380px 1fr;gap:18px;align-items:start}
+.glass{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px;backdrop-filter:blur(24px);box-shadow:var(--shadow)}
+.card-title{font-size:14px;font-weight:700;margin:0 0 4px}
+.card-desc{font-size:12px;color:var(--muted);margin:0 0 14px}
+label{display:block;font-size:11px;font-weight:600;color:var(--muted);margin:12px 0 5px;text-transform:uppercase;letter-spacing:.04em}
+input{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-size:13px;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,.2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:11px;padding:5px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);cursor:pointer}
+.chip:hover{border-color:var(--accent);background:rgba(99,102,241,.16);color:var(--accent-2)}
+.btn-main{width:100%;margin-top:14px;padding:12px 16px;border-radius:12px;border:none;background:linear-gradient(135deg,#6366f1,#4f46e5 55%,#0891b2);color:#fff;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 10px 26px rgba(99,102,241,.38)}
+.btn-call{width:100%;margin-top:14px;padding:13px 18px;border-radius:12px;border:none;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+.lead-list{margin-top:16px;display:flex;flex-direction:column;gap:10px;max-height:460px;overflow-y:auto}
+.lead-card{padding:13px;border-radius:13px;border:1px solid var(--border);background:var(--surface-2)}
+.lead-card.active{border-color:var(--accent);background:rgba(99,102,241,.14)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.audit-btn{padding:6px 12px;border-radius:8px;border:1px solid rgba(99,102,241,.45);background:rgba(99,102,241,.18);color:var(--accent-2);font-size:11px;font-weight:600;cursor:pointer}
+.hero{display:flex;align-items:center;gap:18px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.ring-wrap{position:relative;width:74px;height:74px;flex-shrink:0}
+.ring-text{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:14px}
+.hero-name{font-size:20px;font-weight:800}
+.hero-meta{font-size:12px;color:var(--muted);margin-top:3px}
+.badge{font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;text-transform:uppercase;border:1px solid var(--border)}
+.badge.high{color:var(--rose);border-color:rgba(244,63,94,.4);background:rgba(244,63,94,.12)}
+.badge.med{color:var(--amber);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.12)}
+.badge.ok{color:var(--emerald);border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.12)}
+.tabs{display:flex;gap:6px;padding:4px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);margin:16px 0}
+.tab{flex:1;text-align:center;padding:9px 10px;border-radius:8px;font-size:12px;color:var(--muted);cursor:pointer}
+.tab.active{background:var(--surface-strong);color:var(--text);font-weight:600}
+.summary-box{padding:15px 17px;border-radius:13px;border:1px solid var(--border);background:var(--surface-2);font-size:13px;line-height:1.65;color:var(--text-2)}
+.need-card{padding:14px 16px;border-radius:13px;border:1px solid var(--border);background:var(--surface-2);margin-top:10px}
+.matrix{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.tile{padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:4px}
+.tile.found{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.08)}
+.tile.miss{opacity:.6;border-style:dashed}
+.tech-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.tech-item{padding:12px 14px;border-radius:11px;border:1px solid var(--border);background:var(--surface-2);display:flex;justify-content:space-between;font-size:12px}
+.script-card{padding:18px;border-radius:14px;border:1px solid var(--border);background:var(--input-bg);font-size:13px;line-height:1.65}
+.s-lbl{font-size:10px;font-weight:700;text-transform:uppercase;color:var(--cyan);margin-top:12px}
+.s-lbl:first-child{margin-top:0}
+.wave{display:flex;align-items:center;gap:3px;height:22px}
+.bar{width:3px;background:var(--emerald);border-radius:2px;animation:wave 1s ease-in-out infinite}
+@keyframes wave{0%,100%{height:5px}50%{height:20px}}
+.bubble{padding:10px 13px;border-radius:11px;margin-top:8px;font-size:12px;background:var(--surface-strong);border:1px solid var(--border)}
+.bubble.agent{border-left:3px solid var(--accent)}
+.bubble.prospect{border-left:3px solid var(--emerald)}
+pre{background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:14px;font-size:11px;overflow-x:auto;max-height:440px;color:var(--text-2)}
+.empty{text-align:center;padding:70px 24px;color:var(--muted);font-size:13px}
+.shimmer{height:18px;border-radius:8px;margin-bottom:10px;background:linear-gradient(90deg,var(--surface-2) 25%,var(--surface-hover) 50%,var(--surface-2) 75%);background-size:200% 100%;animation:sh 1.3s infinite}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+
+.kpi-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi-num{font-size:30px;font-weight:800;letter-spacing:-.04em;margin-top:6px;line-height:1.1}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:4px}
+
+</style>
+</head>
+<body>
+<div class="aurora"><div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div></div>
+<div class="app">
+  <aside>
+    <div class="brand-mark">G</div>
+    <button class="nav-icon active" title="Outbound OS v2">⚡</button>
+    <a class="nav-icon" href="/demo" title="Phase 1 Inbound">📥</a>
+    <button class="nav-icon" onclick="toggleTheme()" title="Toggle Theme">◐</button>
+    <div class="spacer"></div>
+    <button class="nav-icon" onclick="switchTab('json')" title="Inspector">{ }</button>
+  </aside>
+  <div class="main">
+    <header>
+      <div>
+        <div class="h-title">AI GTM Engine <span class="v-chip">OUTBOUND OS V2</span></div>
+        <div class="h-sub">Autonomous Area Discovery · Multi-Signal Digital Audit · AI Voice Agent</div>
+      </div>
+      <div class="h-right">
+        <div class="status-pill" id="statusPill"><span class="pulse-dot"></span><span>Engine Online</span></div>
+        <a class="ghost-btn" href="/demo">← Phase 1 Inbound</a>
+        <button class="ghost-btn" onclick="toggleTheme()" id="themeBtn">☀ Light</button>
+      </div>
+    </header>
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-top"><span>Leads Discovered</span><span>🌍</span></div><div class="kpi-num" id="kpiLeads">0</div><div class="kpi-sub">Real businesses scanned</div></div>
+        <div class="kpi"><div class="kpi-top"><span>Audits Completed</span><span>🔍</span></div><div class="kpi-num" id="kpiAudits">0</div><div class="kpi-sub">Full multi-signal dossiers</div></div>
+        <div class="kpi"><div class="kpi-top"><span>AI Gaps Found</span><span>✦</span></div><div class="kpi-num" id="kpiGaps">0</div><div class="kpi-sub">Evidence-backed needs</div></div>
+        <div class="kpi"><div class="kpi-top"><span>AI Calls Triggered</span><span>📞</span></div><div class="kpi-num" id="kpiCalls">0</div><div class="kpi-sub">Synced live to Slack</div></div>
+      </div>
+      <div class="stepper">
+        <div class="step" id="st-1"><div class="step-num">1</div><span>Area Discovery</span></div>
+        <div class="step" id="st-2"><div class="step-num">2</div><span>Website Tech Audit</span></div>
+        <div class="step" id="st-3"><div class="step-num">3</div><span>Reviews &amp; Socials</span></div>
+        <div class="step" id="st-4"><div class="step-num">4</div><span>AI Needs Report</span></div>
+        <div class="step" id="st-5"><div class="step-num">5</div><span>Voice Call &amp; Slack</span></div>
+      </div>
+      <div class="grid">
+        <section class="glass">
+          <h2 class="card-title">Area Lead Discovery</h2>
+          <p class="card-desc">Scan US, UK &amp; global cities across any AI-ready niche.</p>
+          <label>Target Niche</label>
+          <input id="niche" value="dental clinic" />
+          <div class="chips">
+            <span class="chip" onclick="preset('dental clinic','London')">Dental · London</span>
+            <span class="chip" onclick="preset('dental clinic','Austin TX')">Dental · Austin</span>
+            <span class="chip" onclick="preset('roofing company','Dallas TX')">Roofers · Dallas</span>
+            <span class="chip" onclick="preset('accounting firm','Manchester UK')">Accounting · UK</span>
+          </div>
+          <label>City / Area</label>
+          <input id="location" value="London" />
+          <label>Lead Limit (1–25)</label>
+          <input id="limit" type="number" value="4" min="1" max="25" />
+          <button class="btn-main" onclick="discoverLeads()">⚡ Scan Area &amp; Fetch Leads</button>
+          <div class="lead-list" id="leadList"><div class="empty" style="padding:26px 8px;">Run an area scan to populate real target businesses.</div></div>
+        </section>
+        <section class="glass">
+          <div id="dossierContent">
+            <div class="empty"><div style="font-size:34px;margin-bottom:10px;">✦</div><b style="color:var(--text);font-size:15px;">Ready for Autonomous Audit</b><br/>Select any discovered business on the left and click <b>Audit Lead</b>.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let currentAudit = null, currentTab = 'overview', stats = { leads: 0, audits: 0, gaps: 0, calls: 0 }, lastCallHtml = '';
+const cleanCopy = (t) => (t || '').replace(/\[Your Name\]/gi, 'Alex').replace(/\[Your Company\]/gi, 'AI GTM Solutions');
+function setStatus(txt, cls='') { const el = document.getElementById('statusPill'); el.className = 'status-pill ' + cls; el.innerHTML = `<span class="pulse-dot"></span><span>${txt}</span>`; }
+function setStep(n, state) { for (let i = 1; i <= 5; i++) { const el = document.getElementById('st-' + i); el.className = 'step'; if (i < n) el.classList.add('done'); else if (i === n) el.classList.add(state); } }
+function updateKpis() { document.getElementById('kpiLeads').textContent = stats.leads; document.getElementById('kpiAudits').textContent = stats.audits; document.getElementById('kpiGaps').textContent = stats.gaps; document.getElementById('kpiCalls').textContent = stats.calls; }
+function toggleTheme() { const r = document.documentElement; const next = r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; r.setAttribute('data-theme', next); document.getElementById('themeBtn').textContent = next === 'dark' ? '☀ Light' : '☾ Dark'; localStorage.setItem('gtm_v2_theme', next); }
+(function(){ const s = localStorage.getItem('gtm_v2_theme'); if (s === 'light' || s === 'dark') { document.documentElement.setAttribute('data-theme', s); document.getElementById('themeBtn').textContent = s === 'dark' ? '☀ Light' : '☾ Dark'; } })();
+function preset(n, l) { document.getElementById('niche').value = n; document.getElementById('location').value = l; }
+function switchTab(t) { currentTab = t; if (currentAudit) renderDossier(); }
+async function discoverLeads() {
+  const niche = document.getElementById('niche').value.trim(), location = document.getElementById('location').value.trim(), limit = parseInt(document.getElementById('limit').value || '4', 10), el = document.getElementById('leadList');
+  setStep(1, 'active'); setStatus('Scanning area...', 'warn'); el.innerHTML = `<div class="shimmer" style="height:68px;"></div><div class="shimmer" style="height:68px;"></div>`;
+  try {
+    const res = await fetch('/discover-leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ niche, location, limit }) });
+    const data = await res.json(); const leads = data.leads || []; stats.leads = leads.length; updateKpis(); setStep(2, 'active'); setStatus(`Found ${leads.length} leads`);
+    el.innerHTML = leads.map((l, i) => { const name = (l.company && !/^contact|get in touch/i.test(l.company)) ? l.company : l.domain; return `<div class="lead-card" id="lc-${i}"><div class="row"><b style="font-size:13px;">${name}</b><button class="audit-btn" onclick='auditLead(${i}, ${JSON.stringify(name)}, ${JSON.stringify(l.website)}, ${JSON.stringify(l.niche)}, ${JSON.stringify(l.location)})'>Audit Lead</button></div><div style="font-size:11px;color:var(--accent-2);margin:3px 0 6px;">${l.domain}</div><div style="font-size:11px;color:var(--muted);">${(l.snippet||'').slice(0,110)}...</div></div>`; }).join('') || '<div class="empty">No leads found.</div>';
+  } catch (e) { setStatus('Scan error', 'err'); el.innerHTML = `<div class="empty" style="color:var(--rose);">${e.message}</div>`; }
+}
+async function auditLead(i, company, website, niche, location) {
+  document.querySelectorAll('.lead-card').forEach(c => c.classList.remove('active')); const card = document.getElementById('lc-' + i); if (card) card.classList.add('active');
+  lastCallHtml = ''; setStep(3, 'active'); setStatus(`Auditing ${company}...`, 'warn'); document.getElementById('dossierContent').innerHTML = `<div class="shimmer" style="height:74px;"></div><div class="shimmer" style="height:120px;"></div>`;
+  try {
+    const res = await fetch('/audit-lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company, website, niche, location }) });
+    currentAudit = await res.json(); stats.audits += 1; stats.gaps += ((currentAudit.audit_report && currentAudit.audit_report.ai_needs) ? currentAudit.audit_report.ai_needs.length : 0); updateKpis(); currentTab = 'overview'; setStep(4, 'done'); setStatus('Audit complete'); renderDossier();
+  } catch (e) { setStatus('Audit error', 'err'); document.getElementById('dossierContent').innerHTML = `<div class="empty" style="color:var(--rose);">${e.message}</div>`; }
+}
+function renderDossier() {
+  const d = currentAudit, rep = d.audit_report || {}, web = d.website_audit || {}, fp = d.footprint || {};
+  const opp = (rep.opportunity_level || 'HIGH').toUpperCase(), score = opp === 'HIGH' ? 92 : opp === 'MEDIUM' ? 68 : 42;
+  const ringColor = opp === 'HIGH' ? 'var(--rose)' : opp === 'MEDIUM' ? 'var(--amber)' : 'var(--emerald)', dash = 2 * Math.PI * 30, offset = dash * (1 - score / 100);
+  let tabBody = '';
+  if (currentTab === 'overview') {
+    const needs = (rep.ai_needs || []).map(n => `<div class="need-card"><div class="row"><b style="font-size:13px;">${n.need}</b><span class="badge ${n.priority==='HIGH'?'high':'med'}">${n.priority}</span></div><div style="font-size:12px;color:var(--muted);margin-top:5px;"><b>Proof:</b> ${n.proof}</div>${n.impact ? `<div style="font-size:12px;color:var(--emerald);margin-top:4px;">→ ${n.impact}</div>` : ''}</div>`).join('');
+    tabBody = `<div class="summary-box">${cleanCopy(rep.summary)}</div><div class="s-lbl" style="margin-top:16px;">Evidence-Backed AI Opportunities</div>${needs}${rep.pitch_hook ? `<div class="need-card" style="border-left:3px solid var(--accent);"><div class="s-lbl">Recommended Pitch Hook</div><div style="font-size:13px;margin-top:4px;">"${cleanCopy(rep.pitch_hook)}"</div></div>` : ''}`;
+  } else if (currentTab === 'footprint') {
+    const allSoc = rep.all_socials || {}, platforms = ['linkedin','instagram','facebook','youtube','tiktok','x'];
+    const tiles = platforms.map(p => allSoc[p] ? `<a class="tile found" href="${allSoc[p]}" target="_blank"><b style="text-transform:capitalize;">✓ ${p}</b><span style="font-size:11px;color:var(--emerald);">Active</span></a>` : `<div class="tile miss"><b style="text-transform:capitalize;">✕ ${p}</b><span style="font-size:11px;color:var(--muted);">Missing</span></div>`).join('');
+    tabBody = `<div class="s-lbl">Website Technical Signals</div><div class="tech-grid"><div class="tech-item"><span>SSL / HTTPS</span><b>${web.has_ssl?'✓ Active':'✕ Missing'}</b></div><div class="tech-item"><span>Mobile Viewport</span><b>${web.has_mobile_viewport?'✓ Ready':'✕ Missing'}</b></div><div class="tech-item"><span>AI / Live Chat</span><b>${web.has_chat_widget?'✓ Found':'✕ Missing'}</b></div><div class="tech-item"><span>Online Booking</span><b>${web.has_online_booking?'✓ Found':'✕ Missing'}</b></div><div class="tech-item"><span>WhatsApp CTA</span><b>${web.has_whatsapp?'✓ Found':'✕ Missing'}</b></div><div class="tech-item"><span>Phone / Email</span><b>${(web.phones&&web.phones[0])||(web.emails&&web.emails[0])||'Not listed'}</b></div></div><div class="s-lbl" style="margin-top:18px;">6-Platform Social Footprint Matrix</div><div class="matrix">${tiles}</div><div class="s-lbl" style="margin-top:18px;">Review Signals (${(fp.reviews_found||[]).length})</div>${(fp.reviews_found||[]).slice(0,4).map(r=>`<div class="need-card"><a href="${r.url}" target="_blank" style="color:var(--accent-2);font-size:12px;font-weight:600;text-decoration:none;">${r.title}</a><div style="font-size:11px;color:var(--muted);margin-top:4px;">${r.snippet}</div></div>`).join('')}`;
+  } else if (currentTab === 'calling') {
+    const cs = rep.call_script || {};
+    tabBody = `<div class="script-card"><div class="s-lbl">Opener (English)</div><div>${cleanCopy(cs.opener)}</div><div class="s-lbl">Value Pitch</div><div>${cleanCopy(cs.value_pitch)}</div><div class="s-lbl">If Prospect Is Busy</div><div>${cleanCopy(cs.objection_if_busy)}</div><div class="s-lbl">Call To Action</div><div>${cleanCopy(cs.cta)}</div></div><button class="btn-call" onclick="triggerCall()">📞 Approve &amp; Trigger Demo AI Call (Syncs to Slack)</button><div id="callResult" style="margin-top:14px;">${lastCallHtml}</div>`;
+  } else { tabBody = `<pre>${JSON.stringify(d, null, 2)}</pre>`; }
+  document.getElementById('dossierContent').innerHTML = `<div class="hero"><div class="ring-wrap"><svg width="74" height="74" viewBox="0 0 74 74"><circle cx="37" cy="37" r="30" fill="none" stroke="var(--border)" stroke-width="6"/><circle cx="37" cy="37" r="30" fill="none" stroke="${ringColor}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${dash}" stroke-dashoffset="${offset}" transform="rotate(-90 37 37)"/></svg><div class="ring-text" style="color:${ringColor};">${score}</div></div><div style="flex:1;"><div class="row"><div class="hero-name">${d.company}</div><span class="badge ${opp==='HIGH'?'high':opp==='MEDIUM'?'med':'ok'}">${opp} Opportunity</span></div><div class="hero-meta"><a href="${d.website}" target="_blank" style="color:var(--accent-2);text-decoration:none;">${d.domain}</a> · ${d.location} · ${d.niche}</div></div></div><div class="tabs"><div class="tab ${currentTab==='overview'?'active':''}" onclick="switchTab('overview')">Overview &amp; AI Needs</div><div class="tab ${currentTab==='footprint'?'active':''}" onclick="switchTab('footprint')">Website &amp; Socials</div><div class="tab ${currentTab==='calling'?'active':''}" onclick="switchTab('calling')">Voice Agent &amp; Script</div><div class="tab ${currentTab==='json'?'active':''}" onclick="switchTab('json')">Raw JSON</div></div>${tabBody}`;
+}
+async function triggerCall() {
+  if (!currentAudit) return;
+  const rep = currentAudit.audit_report || {}, cs = rep.call_script || {}, web = currentAudit.website_audit || {}, resEl = document.getElementById('callResult');
+  setStep(5, 'active'); setStatus('Running AI Call...', 'warn'); resEl.innerHTML = `<div class="need-card row"><span>Connecting English AI Voice Agent...</span><div class="wave"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div></div>`;
+  try {
+    const res = await fetch('/trigger-call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company: currentAudit.company, phone: (web.phones&&web.phones[0])||'', website: currentAudit.website, opener: cleanCopy(cs.opener), value_pitch: cleanCopy(cs.value_pitch), cta: cleanCopy(cs.cta), ai_needs: (rep.ai_needs||[]).map(x=>x.need), mode: 'demo' }) });
+    const d = await res.json(); stats.calls += 1; updateKpis(); setStep(5, 'done'); setStatus(`Call: ${d.outcome}`);
+    const bubbles = (d.transcript||[]).map(t=>`<div class="bubble ${t.speaker.includes('Agent')?'agent':'prospect'}"><b>${t.speaker}:</b> ${cleanCopy(t.text)}</div>`).join('');
+    lastCallHtml = `<div class="need-card" style="border-color:rgba(16,185,129,0.45);"><div class="row"><b style="font-size:13px;">Call Completed — ${d.outcome}</b><span class="badge ok">Slack: ${d.slack_status}</span></div><div style="font-size:12px;color:var(--muted);margin:5px 0 8px;">${d.summary}</div>${bubbles}</div>`;
+    resEl.innerHTML = lastCallHtml;
+  } catch (e) { setStatus('Call error', 'err'); resEl.innerHTML = `<div class="empty" style="color:var(--rose);">${e.message}</div>`; }
+}
+</script>
+
+<!-- Vapi Live Web Voice SDK -->
+<script>
+(function() {
+  const VAPI_PUBLIC_KEY = "4fbcacbb-cdff-49fb-8bfa-8fe71f60f8ba";
+  const VAPI_ASSISTANT_ID = "1db5d710-88a1-4f05-8569-d74cad31663e";
+
+  let vapiInstance = null;
+  let callActive = false;
+
+  function loadVapiSDK() {
+    return new Promise((resolve, reject) => {
+      if (window.vapiSDK) return resolve(window.vapiSDK);
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/gh/VapiAI/html-script-tag@latest/dist/assets/index.js";
+      s.defer = true;
+      s.async = true;
+      s.onload = () => resolve(window.vapiSDK);
+      s.onerror = () => reject(new Error("Failed to load Vapi SDK"));
+      document.head.appendChild(s);
+    });
+  }
+
+  function injectLiveCallUI() {
+    if (document.getElementById("vapi-live-call-card")) return;
+
+    const card = document.createElement("div");
+    card.id = "vapi-live-call-card";
+    card.style.cssText = `
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 14px 16px;
+      width: 310px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      font-family: inherit;
+    `;
+
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;">
+          <span id="vapi-dot" style="width:9px;height:9px;border-radius:50%;background:#10b981;display:inline-block;"></span>
+          Live AI Voice Agent (Vapi)
+        </div>
+        <span id="vapi-status" style="font-size:11px;color:#94a3b8;">Ready</span>
+      </div>
+      <div id="vapi-transcript" style="font-size:11px;color:#cbd5e1;background:rgba(255,255,255,0.06);border-radius:10px;padding:8px 10px;min-height:42px;max-height:110px;overflow-y:auto;margin-bottom:10px;line-height:1.4;">
+        Click below to talk live with Sharkstack Outbound Agent using your mic.
+      </div>
+      <button id="vapi-call-btn" style="width:100%;padding:10px 12px;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;background:linear-gradient(135deg,#10b981,#06b6d4);color:#fff;">
+        Start Live AI Call
+      </button>
+    `;
+
+    document.body.appendChild(card);
+
+    const btn = document.getElementById("vapi-call-btn");
+    const statusEl = document.getElementById("vapi-status");
+    const dotEl = document.getElementById("vapi-dot");
+    const transEl = document.getElementById("vapi-transcript");
+
+    function setState(text, color, btnText, btnBg) {
+      statusEl.textContent = text;
+      dotEl.style.background = color;
+      btn.textContent = btnText;
+      btn.style.background = btnBg;
+    }
+
+    btn.addEventListener("click", async () => {
+      try {
+        if (callActive && vapiInstance) {
+          vapiInstance.stop();
+          callActive = false;
+          setState("Ended", "#94a3b8", "Start Live AI Call", "linear-gradient(135deg,#10b981,#06b6d4)");
+          return;
+        }
+
+        setState("Connecting...", "#f59e0b", "Connecting...", "#475569");
+        await loadVapiSDK();
+
+        if (!vapiInstance) {
+          vapiInstance = window.vapiSDK.run({
+            apiKey: VAPI_PUBLIC_KEY,
+            assistant: VAPI_ASSISTANT_ID,
+            config: {
+              position: "bottom-right",
+              offset: "0px",
+              width: "0px",
+              height: "0px"
+            }
+          });
+        }
+
+        // Dynamic context from currently selected page text (if available)
+        const companyHeading = document.querySelector("h2, .company-title")?.textContent?.trim() || "your business";
+        const assistantOverrides = {
+          variableValues: {
+            company: companyHeading
+          }
+        };
+
+        if (typeof vapiInstance.start === "function") {
+          vapiInstance.start(VAPI_ASSISTANT_ID, assistantOverrides);
+        }
+
+        callActive = true;
+        transEl.textContent = "Listening... Say hello or ask about AI solutions for " + companyHeading + ".";
+        setState("Live", "#ef4444", "End Live Call", "linear-gradient(135deg,#ef4444,#dc2626)");
+
+        if (typeof vapiInstance.on === "function") {
+          vapiInstance.on("call-end", () => {
+            callActive = false;
+            setState("Ended", "#94a3b8", "Start Live AI Call", "linear-gradient(135deg,#10b981,#06b6d4)");
+            transEl.textContent = "Call ended. Click to start another live demo call.";
+          });
+          vapiInstance.on("message", (msg) => {
+            if (msg && msg.type === "transcript" && msg.transcript) {
+              transEl.textContent = (msg.role === "assistant" ? "AI: " : "You: ") + msg.transcript;
+              transEl.scrollTop = transEl.scrollHeight;
+            }
+          });
+          vapiInstance.on("error", (err) => {
+            callActive = false;
+            setState("Error", "#ef4444", "Retry Live Call", "linear-gradient(135deg,#10b981,#06b6d4)");
+            transEl.textContent = "Voice error: " + (err?.message || "Check microphone permission.");
+          });
+        }
+      } catch (e) {
+        callActive = false;
+        setState("Error", "#ef4444", "Retry Live Call", "linear-gradient(135deg,#10b981,#06b6d4)");
+        transEl.textContent = "Could not start call: " + e.message;
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", injectLiveCallUI);
+  } else {
+    injectLiveCallUI();
+  }
+})();
+</script>
+
+</body>
+</html>
+

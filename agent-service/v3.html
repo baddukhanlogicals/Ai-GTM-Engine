@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kova GTM — Autonomous Revenue Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F9F8F6;
+    --sidebar: #F2EFEA;
+    --surface: #FFFFFF;
+    --surface-subtle: #FAF9F7;
+    --surface-hover: #F5F3EE;
+    --border: #E6E2DA;
+    --border-strong: #D4CFC5;
+    --ink: #161514;
+    --ink-2: #4A4843;
+    --muted: #7A766E;
+    --accent: #C85A2B;
+    --accent-hover: #AE4B20;
+    --accent-soft: #FDF1EB;
+    --accent-border: #F4CEBC;
+    --good: #1A6B49;
+    --good-soft: #EAF5EF;
+    --warm: #9A5B13;
+    --warm-soft: #FDF4E7;
+    --hot: #B42318;
+    --hot-soft: #FEF3F2;
+    --info: #1D4ED8;
+    --info-soft: #EFF6FF;
+    --code-bg: #161514;
+    --code-ink: #E7E2D9;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0B0D0F;
+    --sidebar: #0F1215;
+    --surface: #14181D;
+    --surface-subtle: #11151A;
+    --surface-hover: #1A2027;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --ink: #F2F4F7;
+    --ink-2: #CBD5E1;
+    --muted: #8896A6;
+    --accent: #34D399;
+    --accent-hover: #10B981;
+    --accent-soft: rgba(52, 211, 153, 0.12);
+    --accent-border: rgba(52, 211, 153, 0.3);
+    --good: #34D399;
+    --good-soft: rgba(52, 211, 153, 0.12);
+    --warm: #FBBF24;
+    --warm-soft: rgba(251, 191, 36, 0.12);
+    --hot: #FB7185;
+    --hot-soft: rgba(251, 113, 133, 0.14);
+    --info: #60A5FA;
+    --info-soft: rgba(96, 165, 250, 0.12);
+    --code-bg: #07090B;
+    --code-ink: #A7F3D0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; min-height: 100vh; overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .brand-name { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: -0.02em; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+  /* Sidebar */
+  aside {
+    width: 244px; min-width: 244px; background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 16px 12px;
+    position: sticky; top: 0; height: 100vh;
+  }
+  .brand {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 8px 16px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+  }
+  .brand-left { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: var(--surface);
+    display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  }
+  [data-theme="dark"] .brand-mark { background: var(--accent); color: #07130E; }
+  .brand-name { font-size: 15px; font-weight: 800; line-height: 1.1; }
+  .brand-tag { font-size: 10px; color: var(--muted); font-weight: 600; }
+
+  .cmd-btn {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; margin-bottom: 14px; border-radius: var(--radius-sm);
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    font-size: 12.5px; cursor: pointer; transition: .15s;
+  }
+  .cmd-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+  .kbd {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    padding: 2px 5px; border-radius: 4px; background: var(--surface-subtle);
+    border: 1px solid var(--border); color: var(--muted);
+  }
+
+  .nav-section { font-size: 10.5px; font-weight: 600; color: var(--muted); padding: 10px 10px 5px; text-transform: uppercase; letter-spacing: .06em; }
+  .nav-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; border-radius: var(--radius-sm); color: var(--ink-2);
+    font-size: 13px; font-weight: 500; cursor: pointer; transition: .12s; margin-bottom: 2px;
+  }
+  .nav-item-left { display: flex; align-items: center; gap: 9px; }
+  .nav-item svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; opacity: .78; }
+  .nav-item:hover { background: var(--surface-hover); color: var(--ink); }
+  .nav-item.active {
+    background: var(--surface); color: var(--ink); font-weight: 600;
+    border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .nav-item.active svg { stroke: var(--accent); opacity: 1; }
+  .nav-count {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    padding: 1px 6px; border-radius: 999px; background: var(--surface-hover); color: var(--muted);
+  }
+  .nav-item.active .nav-count { background: var(--accent-soft); color: var(--accent); }
+
+  .sidebar-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); }
+  .engine-pill {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 10px; border-radius: var(--radius-sm); background: var(--surface);
+    border: 1px solid var(--border); font-size: 11.5px;
+  }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); display: inline-block; margin-right: 6px; }
+
+  /* Main & Topbar */
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    height: 58px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: var(--bg);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .crumb b { color: var(--ink); font-weight: 600; }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+  button, .btn {
+    font-family: inherit; font-size: 12.5px; font-weight: 600;
+    padding: 7px 12px; border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+    cursor: pointer; transition: .12s; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover, .btn:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+  .btn-primary { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #FFFFFF; }
+  [data-theme="dark"] .btn-primary { color: #05140E; }
+  [data-theme="dark"] .btn-primary:hover { color: #05140E; }
+  .btn-call { background: var(--good-soft); color: var(--good); border-color: transparent; }
+  .btn-call:hover { border-color: var(--good); background: var(--good-soft); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn-ghost:hover { background: var(--surface-hover); color: var(--ink); }
+  .btn-danger { color: var(--hot); background: var(--hot-soft); border-color: transparent; }
+
+  .content { padding: 24px 28px 40px; max-width: 1440px; width: 100%; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; animation: fade .16s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+  .page-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; gap: 16px; flex-wrap: wrap; }
+  .page-header h1 { font-size: 22px; font-weight: 700; }
+  .page-header p { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+  /* Bento KPIs */
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .kpi-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); font-weight: 500; }
+  .kpi-val { font-size: 28px; font-weight: 700; margin-top: 10px; line-height: 1; }
+  .kpi-foot { font-size: 11.5px; color: var(--muted); margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+  .delta { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: var(--good-soft); color: var(--good); }
+
+  /* Split Bento */
+  .bento { display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; align-items: start; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; margin-bottom: 16px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
+  .card-title { font-size: 14px; font-weight: 700; }
+  .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Forms */
+  .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+  .field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 5px; }
+  input, select, textarea {
+    width: 100%; background: var(--surface-subtle); border: 1px solid var(--border);
+    color: var(--ink); padding: 9px 11px; border-radius: var(--radius-sm); font-size: 13px;
+    font-family: inherit; outline: none; transition: .12s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); background: var(--surface); }
+  .checks { display: flex; gap: 20px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); }
+  .checks label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  .checks input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); }
+
+  .terminal {
+    margin-top: 14px; background: var(--code-bg); color: var(--code-ink);
+    border-radius: var(--radius-sm); padding: 13px 15px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.65;
+    max-height: 190px; overflow-y: auto; display: none;
+  }
+
+  /* Tables (Clay / Attio style) */
+  .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; font-size: 11px; font-weight: 600; color: var(--muted);
+    padding: 10px 14px; background: var(--surface-subtle); border-bottom: 1px solid var(--border);
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface-hover); }
+
+  .co-cell { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 7px; background: var(--accent-soft); color: var(--accent);
+    border: 1px solid var(--accent-border); font-weight: 700; font-size: 12px;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .co-name { font-weight: 600; color: var(--ink); line-height: 1.25; }
+  .co-dom { font-size: 11.5px; color: var(--muted); }
+
+  .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .pill-HOT { background: var(--hot-soft); color: var(--hot); }
+  .pill-WARM { background: var(--warm-soft); color: var(--warm); }
+  .pill-COLD { background: var(--surface-hover); color: var(--muted); }
+  .pill-good { background: var(--good-soft); color: var(--good); }
+  .pill-info { background: var(--info-soft); color: var(--info); }
+  .pill-stage { background: var(--surface-subtle); border: 1px solid var(--border); color: var(--ink-2); }
+
+  .score-bar { width: 64px; height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; margin-top: 4px; }
+  .score-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+
+  /* Kanban */
+  .kanban { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: start; }
+  .k-col { background: var(--sidebar); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; min-height: 460px; }
+  .k-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 10px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+  .k-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+    padding: 12px; margin-bottom: 8px; cursor: pointer; transition: .12s;
+  }
+  .k-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+
+  /* Funnel */
+  .funnel-row { display: grid; grid-template-columns: 82px 1fr 34px; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; }
+  .f-track { height: 7px; background: var(--surface-hover); border-radius: 999px; overflow: hidden; }
+  .f-bar { height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s; }
+
+  /* Activity */
+  .evt { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+  .evt:last-child { border-bottom: none; }
+  .evt b { color: var(--ink); font-weight: 600; }
+
+  /* Transcript */
+  .transcript { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .msg { padding: 10px 12px; border-radius: 9px; font-size: 12.5px; line-height: 1.5; max-width: 92%; }
+  .msg-ai { background: var(--accent-soft); border: 1px solid var(--accent-border); align-self: flex-start; }
+  .msg-user { background: var(--surface-subtle); border: 1px solid var(--border); align-self: flex-end; }
+  .msg b { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 3px; }
+
+  /* Slide-Over Drawer */
+  .drawer-bg { position: fixed; inset: 0; background: rgba(15, 14, 12, .45); backdrop-filter: blur(3px); display: none; justify-content: flex-end; z-index: 80; }
+  .drawer { width: min(760px, 96vw); background: var(--bg); height: 100%; overflow-y: auto; padding: 24px 26px; border-left: 1px solid var(--border); }
+  .tabs { display: flex; gap: 6px; margin: 16px 0; border-bottom: 1px solid var(--border); padding-bottom: 10px; flex-wrap: wrap; }
+  .tab { padding: 7px 12px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--muted); background: transparent; border: 1px solid transparent; }
+  .tab:hover { color: var(--ink); background: var(--surface-hover); }
+  .tab.active { background: var(--surface); color: var(--ink); border-color: var(--border); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; font-size: 13px; line-height: 1.55; }
+  pre { white-space: pre-wrap; font-family: inherit; color: var(--ink-2); }
+  video, audio { width: 100%; border-radius: 9px; margin-top: 8px; }
+
+  /* Command Palette Modal */
+  .cmd-bg { position: fixed; inset: 0; background: rgba(15,14,12,.5); backdrop-filter: blur(3px); display: none; align-items: flex-start; justify-content: center; padding-top: 12vh; z-index: 90; }
+  .cmd-box { width: min(540px, 92vw); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.22); }
+  .cmd-box input { border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 14px 16px; font-size: 14px; background: var(--surface); }
+  .cmd-list { max-height: 320px; overflow-y: auto; padding: 6px; }
+  .cmd-item { padding: 9px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  .cmd-item:hover { background: var(--surface-hover); }
+
+  /* Live Voice Call Studio */
+  .voice-stage {
+    background: var(--code-bg); color: var(--code-ink); border-radius: 14px; padding: 20px 22px;
+    border: 1px solid var(--border-strong); margin-bottom: 18px;
+  }
+  .voice-orb {
+    width: 48px; height: 48px; border-radius: 50%; background: var(--accent);
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px;
+    transition: .2s;
+  }
+  .voice-orb.listening { background: #10B981; box-shadow: 0 0 0 8px rgba(16,185,129,.22); animation: pulse 1.3s infinite; }
+  .voice-orb.speaking { background: #C85A2B; box-shadow: 0 0 0 10px rgba(200,90,43,.28); animation: pulse .9s infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+  .live-transcript-box {
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 10px; padding: 12px 14px; max-height: 220px; overflow-y: auto;
+    margin-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;
+  }
+
+  .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  @media (max-width: 1180px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .bento, .form-grid, .kanban { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="brand">
+    <div class="brand-left">
+      <div class="brand-mark">K</div>
+      <div>
+        <div class="brand-name">Kova GTM</div>
+        <div class="brand-tag">Revenue Intelligence</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="cmd-btn" onclick="openCmd()">
+    <span>Search or jump…</span>
+    <span class="kbd">Ctrl K</span>
+  </button>
+
+  <div class="nav-section">Workspace</div>
+  <div class="nav-item active" onclick="switchView('overview', this)">
+    <div class="nav-item-left"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Overview</span></div>
+  </div>
+  <div class="nav-item" onclick="switchView('discover', this)">
+    <div class="nav-item-left"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg><span>Lead Hunter</span></div>
+    <span class="nav-count">AUTO</span>
+  </div>
+  <div class="nav-item" onclick="switchView('crm', this)">
+    <div class="nav-item-left"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg><span>Accounts & CRM</span></div>
+    <span class="nav-count" id="nav-lead-count">0</span>
+  </div>
+  <div class="nav-item" onclick="switchView('single', this)">
+    <div class="nav-item-left"><svg viewBox="0 0 24 24"><path d="M10 2v7.31l-5.27 8.43A2 2 0 0 0 6.42 21h11.16a2 2 0 0 0 1.69-3.26L14 9.31V2"/><path d="M8.5 2h7"/></svg><span>Single Lead Lab</span></div>
+  </div>
+
+  <div class="nav-section">Engagement</div>
+  <div class="nav-item" onclick="switchView('email', this)">
+    <div class="nav-item-left"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span>Email & Outreach</span></div>
+    <span class="nav-count" id="nav-seq-count">0</span>
+  </div>
+  <div class="nav-item" onclick="switchView('caller', this)">
+    <div class="nav-item-left"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>AI Cold Caller</span></div>
+    <span class="nav-count" id="nav-call-count">0</span>
+  </div>
+  <div class="nav-item" onclick="switchView('studio', this)">
+    <div class="nav-item-left"><svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Media & PDFs</span></div>
+  </div>
+  <div class="nav-item" onclick="switchView('observability', this)">
+    <div class="nav-item-left"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>AI Observability</span></div>
+    <span class="nav-count" id="nav-trace-count">0</span>
+  </div>
+
+  <div class="sidebar-foot">
+    <div class="engine-pill">
+      <div><span class="live-dot"></span><b>Engine Live</b></div>
+      <div style="display:flex;gap:8px;font-size:11px">
+        <a href="/v2" style="color:var(--muted);text-decoration:none">v2</a>
+        <a href="http://localhost:5678" target="_blank" style="color:var(--accent);text-decoration:none;font-weight:600">n8n ↗</a>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<main>
+  <header class="topbar">
+    <div class="crumb">Workspace <span>/</span> <b id="topbar-title">Overview</b></div>
+    <div class="topbar-actions">
+      <button class="btn-ghost" onclick="toggleTheme()" id="theme-btn" title="Switch Light/Dark Theme">◐ Dark Mode</button>
+      <a class="btn" href="/api/v3/export?format=csv">Export CSV</a>
+      <button onclick="loadAll()">Sync</button>
+      <button class="btn-primary" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">+ Hunt Leads</button>
+    </div>
+  </header>
+
+  <div class="content">
+    <!-- 1. OVERVIEW -->
+    <section id="view-overview" class="view active">
+      <div class="page-header">
+        <div>
+          <h1>Revenue Pipeline Overview</h1>
+          <p>Autonomous lead discovery, digital footprint intelligence, AI calling, and personalized outreach.</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button onclick="switchView('single', document.querySelectorAll('.nav-item')[3])">Test Single Lead</button>
+          <button class="btn-primary" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">Launch Auto-Hunter</button>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-top"><span>Total Accounts</span><span class="delta" id="k-hot-pill">0 HOT</span></div>
+          <div class="kpi-val mono" id="k-total">0</div>
+          <div class="kpi-foot">Deduplicated in SQLite CRM</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-top"><span>Avg Opportunity Score</span></div>
+          <div class="kpi-val mono" id="k-score">0</div>
+          <div class="kpi-foot">Out of 100 conversion index</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-top"><span>AI Cold Calls</span><span class="delta" id="k-booked-pill">0 Booked</span></div>
+          <div class="kpi-val mono" id="k-calls">0</div>
+          <div class="kpi-foot">Voice agent + transcripts logged</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-top"><span>Outreach Touches</span><span class="delta" id="k-reply-pill">0% reply</span></div>
+          <div class="kpi-val mono" id="k-seq">0</div>
+          <div class="kpi-foot">A/B variants + LinkedIn DMs</div>
+        </div>
+      </div>
+
+      <div class="bento">
+        <div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div class="card-head" style="padding:16px 18px 12px;margin:0;border-bottom:1px solid var(--border)">
+              <div><div class="card-title">Priority Accounts</div><div class="card-sub">Highest conversion-gap opportunities ready for outreach</div></div>
+              <button class="btn-ghost" onclick="switchView('crm', document.querySelectorAll('.nav-item')[2])">View all →</button>
+            </div>
+            <div id="overview-table"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-head"><div><div class="card-title">Pipeline Funnel</div><div class="card-sub">Stage distribution across workspace</div></div></div>
+            <div id="funnel-chart"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+              <div style="background:var(--surface-subtle);border:1px solid var(--border);border-radius:8px;padding:10px">
+                <div style="font-size:11px;color:var(--muted)">Subject Variant A</div>
+                <div class="mono" id="ab-a" style="font-size:15px;font-weight:700;margin-top:3px">0%</div>
+              </div>
+              <div style="background:var(--surface-subtle);border:1px solid var(--border);border-radius:8px;padding:10px">
+                <div style="font-size:11px;color:var(--muted)">Subject Variant B</div>
+                <div class="mono" id="ab-b" style="font-size:15px;font-weight:700;margin-top:3px">0%</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div><div class="card-title">GTM Signal Stream</div><div class="card-sub">Real-time agent & call events</div></div></div>
+            <div id="activity-feed"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. AUTO LEAD HUNTER -->
+    <section id="view-discover" class="view">
+      <div class="page-header">
+        <div>
+          <h1>Autonomous Lead Hunter</h1>
+          <p>Discover real local & B2B businesses, crawl their tech stack, socials & Google reviews, and auto-generate PDF audits.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="form-grid">
+          <div class="field"><label>Target Niche</label><input id="disc-niche" value="Dental Clinics" placeholder="e.g. Solar Installers, Med Spas, Law Firms" /></div>
+          <div class="field"><label>City / Region</label><input id="disc-location" value="Austin, TX" placeholder="e.g. Austin TX, Dubai, London UK" /></div>
+          <div class="field"><label>Batch Size</label><select id="disc-limit"><option value="3">3 Leads (Fast)</option><option value="6" selected>6 Leads (Balanced)</option><option value="10">10 Leads (Pro)</option><option value="15">15 Leads (Scale)</option></select></div>
+          <div class="field"><label>&nbsp;</label><button class="btn-primary" style="width:100%;justify-content:center;padding:9px" onclick="runAutoDiscover()">Hunt & Enrich Leads</button></div>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="disc-audit" checked /> Full Digital Footprint Audit (Socials, Google/Yelp Reviews, Pixels, Phone & PDF)</label>
+          <label><input type="checkbox" id="disc-seq" /> Auto-Draft 3-Touch Email & LinkedIn Sequence</label>
+        </div>
+        <div class="terminal" id="disc-log"></div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="card-head" style="padding:16px 18px 12px;margin:0;border-bottom:1px solid var(--border)">
+          <div class="card-title">Discovered Batch Results</div>
+        </div>
+        <div id="disc-results" style="padding:18px;color:var(--muted);font-size:13px">Enter a niche and city above to hunt real businesses. Every discovered lead is automatically deduplicated and saved to your CRM.</div>
+      </div>
+    </section>
+
+    <!-- 3. ACCOUNTS & CRM -->
+    <section id="view-crm" class="view">
+      <div class="page-header">
+        <div>
+          <h1>Accounts & Pipeline CRM</h1>
+          <p>Clay-style enrichment database with inline footprint signals, one-click AI calling, and Kanban view.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="crm-search" placeholder="Filter company, domain, niche…" style="width:220px" oninput="renderCRM()" />
+          <button onclick="setTierFilter('ALL')" id="flt-ALL" class="btn-primary">All</button>
+          <button onclick="setTierFilter('HOT')" id="flt-HOT">HOT</button>
+          <button onclick="setTierFilter('WARM')" id="flt-WARM">WARM</button>
+          <button onclick="setTierFilter('COLD')" id="flt-COLD">COLD</button>
+          <span style="width:1px;height:20px;background:var(--border)"></span>
+          <button onclick="setCRMMode('table')" id="mode-table" class="btn-primary">Table</button>
+          <button onclick="setCRMMode('kanban')" id="mode-kanban">Kanban</button>
+        </div>
+      </div>
+
+      <div id="crm-table" class="table-wrap"></div>
+      <div id="crm-kanban" class="kanban" style="display:none"></div>
+    </section>
+
+    <!-- 4. SINGLE LEAD LAB -->
+    <section id="view-single" class="view">
+      <div class="page-header">
+        <div>
+          <h1>Single Lead Lab</h1>
+          <p>Already have a specific company? Run the complete autonomous pipeline (Footprint Audit → PDF → 3-Touch Sequence → 720p Pitch Video).</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="form-grid" style="grid-template-columns: repeat(5, 1fr)">
+          <div class="field"><label>Company Name *</label><input id="sl-company" placeholder="e.g. Apex Solar Solutions" /></div>
+          <div class="field"><label>Website URL</label><input id="sl-website" placeholder="e.g. apexsolar.com" /></div>
+          <div class="field"><label>Contact Name</label><input id="sl-contact" placeholder="e.g. Ali Raza" /></div>
+          <div class="field"><label>Phone Number</label><input id="sl-phone" placeholder="+1 512 555 0199" /></div>
+          <div class="field"><label>Niche / Industry</label><input id="sl-niche" placeholder="e.g. Solar / Dental" /></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div class="checks"><label><input type="checkbox" id="sl-video" checked /> Generate 720p Personalized AI Voiceover Pitch Video</label></div>
+          <button class="btn-primary" onclick="runSingleLead()">Run Full Autonomous Pipeline</button>
+        </div>
+        <div class="terminal" id="sl-log"></div>
+      </div>
+    </section>
+
+    <!-- 4B. EMAIL & OUTREACH HUB -->
+    <section id="view-email" class="view">
+      <div class="page-header">
+        <div>
+          <h1>Email & Outreach Hub</h1>
+          <p>Generate Writer → Critic A/B sequences, send real emails via Resend/SMTP, and auto-classify prospect replies.</p>
+        </div>
+        <span class="pill pill-stage" id="em-mailer-pill">Checking mailer…</span>
+      </div>
+
+      <div class="bento" style="grid-template-columns:1.25fr 1fr">
+        <div class="card">
+          <div class="card-head">
+            <div><div class="card-title">Sequence Generator & Real Email Sender</div><div class="card-sub">Select an account to view, generate (Writer → Critic), or send emails</div></div>
+          </div>
+          <div class="form-grid" style="grid-template-columns:1.4fr 1.2fr auto">
+            <div class="field">
+              <label>CRM Account</label>
+              <select id="em-lead-select" onchange="loadEmailHubLead(this.value)"></select>
+            </div>
+            <div class="field">
+              <label>Recipient Email (or your email to test)</label>
+              <input id="em-to-email" placeholder="owner@company.com" />
+            </div>
+            <div class="field">
+              <label>&nbsp;</label>
+              <button class="btn-primary" onclick="genEmailHubSeq()" id="em-gen-btn">Generate (Writer → Critic)</button>
+            </div>
+          </div>
+          <div id="em-feedback" style="margin-bottom:10px"></div>
+          <div id="em-critic-slot"></div>
+          <div id="em-seq-list" style="color:var(--muted);font-size:13px">Select an account above to view or generate its 3-touch email sequence.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><div class="card-title">AI Inbound Reply Classifier</div><div class="card-sub">Auto-classifies replies, updates CRM stage & cancels pending touches on Unsubscribe</div></div>
+          </div>
+          <div class="field" style="margin-bottom:10px">
+            <label>Paste Prospect Reply</label>
+            <textarea id="em-reply-input" rows="4" placeholder="e.g. 'Sounds interesting, can we talk Thursday at 2pm?' or 'Please unsubscribe me from your list'…"></textarea>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <button class="btn-primary" onclick="classifyEmailHubReply()">Classify & Auto-Route Reply</button>
+            <button onclick="document.getElementById('em-reply-input').value='Sounds great, send over your calendar link for Thursday!';classifyEmailHubReply()">Test Interested</button>
+            <button onclick="document.getElementById('em-reply-input').value='Please unsubscribe and remove me from your list.';classifyEmailHubReply()">Test Unsubscribe</button>
+          </div>
+          <div id="em-reply-out"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. AI COLD CALLER -->
+    <section id="view-caller" class="view">
+      <div class="page-header">
+        <div>
+          <h1>AI Voice Agent & Cold Caller</h1>
+          <p>Talk live with your AI Voice Agent using your microphone (for any tech service!), or trigger scripted outbound calls.</p>
+        </div>
+      </div>
+
+      <!-- LIVE TWO-WAY INTERACTIVE VOICE CALL STUDIO -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Live Interactive Voice Demo — Talk Directly to Your AI Agent</div>
+            <div class="card-sub">Use your microphone & speakers to have a real two-way conversation live in front of prospects (zero Vapi/Twilio fees).</div>
+          </div>
+          <span class="pill pill-good" id="lv-badge">READY</span>
+        </div>
+
+        <div class="form-grid" style="grid-template-columns: 1.3fr 1.3fr 1.2fr 1fr">
+          <div class="field">
+            <label>Target Account</label>
+            <select id="lv-lead-select"></select>
+          </div>
+          <div class="field">
+            <label>Tech Service Pitch Focus</label>
+            <select id="lv-service">
+              <option value="Full-Stack Tech & AI Services (Web, Mobile, AI, SEO, Cloud)">All Tech & AI Services (Full-Stack)</option>
+              <option value="AI Agents, Chatbots & Workflow Automation">AI Agents & Automation</option>
+              <option value="Custom Web & Mobile App Development">Web & Mobile App Development</option>
+              <option value="SEO, Paid Ads & Conversion Rate Optimization">SEO, Paid Ads & Growth</option>
+              <option value="Custom SaaS, Cloud & DevOps Engineering">SaaS, Cloud & DevOps</option>
+              <option value="UI/UX Redesign & Website Speed Optimization">UI/UX Redesign & Speed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>AI Agent Role</label>
+            <select id="lv-role">
+              <option value="sales_rep">AI Sales Rep (Pitching Prospect)</option>
+              <option value="receptionist">Client's 24/7 AI Receptionist</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Neural Voice</label>
+            <select id="lv-voice">
+              <option value="en-US-AndrewNeural">Andrew (US Male)</option>
+              <option value="en-US-AriaNeural">Aria (US Female)</option>
+              <option value="en-US-BrianNeural">Brian (Warm Male)</option>
+              <option value="en-GB-SoniaNeural">Sonia (UK Female)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="voice-stage">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:14px">
+              <div class="voice-orb" id="lv-orb">AI</div>
+              <div>
+                <div style="font-weight:700;font-size:14.5px;color:#fff" id="lv-status-title">Click "Start Live Voice Call" to begin talking</div>
+                <div style="font-size:12px;opacity:.75;margin-top:2px" id="lv-status-sub">Chrome/Edge microphone enabled · Auto-replies with natural neural voice</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span class="mono" id="lv-timer" style="font-size:14px;color:#A7F3D0">00:00</span>
+              <button class="btn-primary" id="lv-start-btn" onclick="startLiveVoiceCall()">Start Live Voice Call</button>
+              <button id="lv-mic-btn" onclick="toggleMicListen()" style="display:none;background:#10B981;color:#05140E;border:none">Speak Now (Mic)</button>
+              <button class="btn-danger" id="lv-end-btn" onclick="endLiveVoiceCall()" style="display:none">End & Save to CRM</button>
+            </div>
+          </div>
+
+          <div class="live-transcript-box" id="lv-transcript" style="display:none"></div>
+
+          <div id="lv-type-row" style="display:none;margin-top:10px;gap:8px">
+            <input id="lv-text-input" placeholder="Or type what you want to say to the AI voice agent and press Enter…" style="flex:1;background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.18)" onkeydown="if(event.key==='Enter') sendTypedVoiceTurn()" />
+            <button class="btn-primary" onclick="sendTypedVoiceTurn()">Send Reply</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bento" style="grid-template-columns:1.1fr 1fr">
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Scripted Outbound / Provider Dialer</div><div class="card-sub">Quick simulated call or Vapi.ai / Retell AI payload</div></div></div>
+          <div class="field" style="margin-bottom:10px">
+            <label>CRM Account</label>
+            <select id="call-lead-select" onchange="prefillCaller(this.value)"><option value="">— Custom / Manual Account —</option></select>
+          </div>
+          <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr">
+            <div class="field"><label>Company</label><input id="call-company" placeholder="Company name" /></div>
+            <div class="field"><label>Phone</label><input id="call-phone" placeholder="+1 512 555 0140" /></div>
+            <div class="field"><label>Voice Mode</label><select id="call-mode"><option value="demo">AI Demo Simulator</option><option value="vapi">Vapi.ai Outbound</option><option value="retell">Retell AI Outbound</option></select></div>
+          </div>
+          <div class="field" style="margin-bottom:10px"><label>Personalized Opener</label><input id="call-opener" placeholder="Auto-generated from digital footprint audit…" /></div>
+          <div class="field" style="margin-bottom:14px"><label>Audit Value Pitch</label><textarea id="call-pitch" rows="2" placeholder="Auto-generated from top conversion gap & revenue leak…"></textarea></div>
+          <button class="btn-primary" style="width:100%;justify-content:center;padding:10px" onclick="triggerConsoleCall()">Launch AI Cold Call</button>
+          <div id="live-call-result" style="margin-top:14px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Call History & Transcripts</div><div class="card-sub">Logged in SQLite CRM & synced to Slack</div></div></div>
+          <div id="call-history"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. MEDIA & PDF STUDIO -->
+    <section id="view-studio" class="view">
+      <div class="page-header">
+        <div>
+          <h1>Media & Executive PDF Studio</h1>
+          <p>All personalized 720p AI pitch videos, neural voice notes, and executive audit PDFs.</p>
+        </div>
+      </div>
+      <div class="media-grid" id="studio-grid"></div>
+    </section>
+
+    <!-- 7. AI OBSERVABILITY & CRITIC TELEMETRY -->
+    <section id="view-observability" class="view">
+      <div class="page-header">
+        <div>
+          <h1>AI Observability & Critic Telemetry</h1>
+          <p>Real-time LLM latency, token usage, estimated spend, and Writer → Critic quality scores across all agents.</p>
+        </div>
+        <span class="pill pill-stage" id="lf-pill">Langfuse: Local SQLite Store</span>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi"><div class="kpi-top"><span>Total LLM Calls</span></div><div class="kpi-val mono" id="t-calls">0</div><div class="kpi-foot" id="t-err">0% error rate</div></div>
+        <div class="kpi"><div class="kpi-top"><span>Avg Latency</span></div><div class="kpi-val mono" id="t-lat">0 ms</div><div class="kpi-foot">Groq inference speed</div></div>
+        <div class="kpi"><div class="kpi-top"><span>Tokens & Est. Cost</span></div><div class="kpi-val mono" id="t-cost">$0.000</div><div class="kpi-foot" id="t-tok">0 total tokens</div></div>
+        <div class="kpi"><div class="kpi-top"><span>Avg Critic Score</span></div><div class="kpi-val mono" id="t-qual">—</div><div class="kpi-foot">Auto-refines if &lt; 8.0/10</div></div>
+      </div>
+      <div class="table-wrap" id="traces-table"></div>
+    </section>
+  </div>
+</main>
+
+<!-- SLIDE-OVER LEAD DRAWER -->
+<div class="drawer-bg" id="drawer-bg" onclick="if(event.target===this) closeDrawer()">
+  <div class="drawer">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+      <div>
+        <h2 id="d-company" style="font-size:20px">Company</h2>
+        <div id="d-sub" style="font-size:12.5px;color:var(--muted);margin-top:4px"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="d-stage" onchange="moveStage(this.value)" style="width:auto">
+          <option>NEW</option><option>AUDITED</option><option>OUTREACH</option><option>REPLIED</option><option>BOOKED</option><option>WON</option><option>LOST</option>
+        </select>
+        <button class="btn-danger" onclick="deleteCurrentLead()">Delete</button>
+        <button onclick="closeDrawer()">✕</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('audit', this)">Digital Footprint & PDF</div>
+      <div class="tab" onclick="showTab('xray', this)">Microsite & X-Ray</div>
+      <div class="tab" onclick="showTab('call', this)">AI Cold Call</div>
+      <div class="tab" onclick="showTab('outreach', this)">Outreach & Objections</div>
+      <div class="tab" onclick="showTab('media', this)">Voice & Video</div>
+    </div>
+
+    <div id="tab-audit"></div>
+    <div id="tab-xray" style="display:none"></div>
+    <div id="tab-call" style="display:none"></div>
+    <div id="tab-outreach" style="display:none"></div>
+    <div id="tab-media" style="display:none"></div>
+  </div>
+</div>
+
+<!-- COMMAND PALETTE (Ctrl+K) -->
+<div class="cmd-bg" id="cmd-bg" onclick="if(event.target===this) closeCmd()">
+  <div class="cmd-box">
+    <input id="cmd-input" placeholder="Search accounts, or type 'hunt', 'call', 'dark'…" oninput="renderCmdList(this.value)" />
+    <div class="cmd-list" id="cmd-list"></div>
+  </div>
+</div>
+
+<script>
+const BOARD_STAGES = ["NEW", "AUDITED", "OUTREACH", "REPLIED", "BOOKED"];
+const VIEW_TITLES = {
+  overview: "Overview",
+  discover: "Lead Hunter",
+  crm: "Accounts & CRM",
+  single: "Single Lead Lab",
+  email: "Email & Outreach",
+  caller: "AI Cold Caller",
+  studio: "Media & PDFs",
+  observability: "AI Observability"
+};
+
+let allLeads = [];
+let allCalls = [];
+let mailerStatus = { configured: false, provider: 'none' };
+let currentLead = null;
+let tierFilter = "ALL";
+let crmMode = "table";
+
+/* Theme Toggle */
+function toggleTheme() {
+  const root = document.documentElement;
+  const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  root.setAttribute('data-theme', next);
+  localStorage.setItem('kova_theme', next);
+  document.getElementById('theme-btn').textContent = next === 'dark' ? '☀ Light Mode' : '◐ Dark Mode';
+}
+(function initTheme(){
+  const saved = localStorage.getItem('kova_theme');
+  if (saved) {
+    document.documentElement.setAttribute('data-theme', saved);
+    document.getElementById('theme-btn').textContent = saved === 'dark' ? '☀ Light Mode' : '◐ Dark Mode';
+  }
+})();
+
+/* Command Palette */
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+  if (e.key === 'Escape') { closeCmd(); closeDrawer(); }
+});
+function openCmd() {
+  document.getElementById('cmd-bg').style.display = 'flex';
+  const inp = document.getElementById('cmd-input');
+  inp.value = '';
+  renderCmdList('');
+  setTimeout(() => inp.focus(), 30);
+}
+function closeCmd() { document.getElementById('cmd-bg').style.display = 'none'; }
+function renderCmdList(q) {
+  const low = (q || '').toLowerCase();
+  const actions = [
+    { label: 'Hunt New Leads (Auto-Discovery)', tag: 'Action', fn: () => switchView('discover', document.querySelectorAll('.nav-item')[1]) },
+    { label: 'Open AI Cold Caller Console', tag: 'Action', fn: () => switchView('caller', document.querySelectorAll('.nav-item')[4]) },
+    { label: 'Test a Single Custom Lead', tag: 'Action', fn: () => switchView('single', document.querySelectorAll('.nav-item')[3]) },
+    { label: 'Toggle Light / Dark Theme', tag: 'Theme', fn: toggleTheme },
+    ...allLeads.map(l => ({ label: `${l.company} (${l.domain || 'no domain'})`, tag: `${l.tier} ${l.score}`, fn: () => openLead(l.id) }))
+  ].filter(a => !low || a.label.toLowerCase().includes(low));
+  const box = document.getElementById('cmd-list');
+  box.innerHTML = '';
+  actions.slice(0, 10).forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'cmd-item';
+    div.innerHTML = `<span>${a.label}</span><span class="kbd">${a.tag}</span>`;
+    div.onclick = () => { closeCmd(); a.fn(); };
+    box.appendChild(div);
+  });
+}
+
+function switchView(name, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.getElementById('topbar-title').textContent = VIEW_TITLES[name] || name;
+}
+
+async function loadAll() {
+  try {
+    const [aRes, lRes, cRes, mRes, tRes] = await Promise.all([
+      fetch('/api/v3/analytics'),
+      fetch('/api/v3/leads'),
+      fetch('/api/v3/calls'),
+      fetch('/api/v3/mailer/status'),
+      fetch('/api/v3/telemetry')
+    ]);
+    const a = await aRes.json();
+    const l = await lRes.json();
+    const c = await cRes.json();
+    mailerStatus = await mRes.json();
+    const tel = await tRes.json();
+    renderTelemetry(tel);
+    allLeads = l.leads || [];
+    allCalls = c.calls || [];
+
+    document.getElementById('k-total').textContent = a.total_leads;
+    document.getElementById('k-hot-pill').textContent = `${a.hot_leads} HOT`;
+    document.getElementById('k-score').textContent = a.avg_score;
+    document.getElementById('k-calls').textContent = a.calls_total || 0;
+    document.getElementById('k-booked-pill').textContent = `${a.booked_total || 0} Booked`;
+    document.getElementById('k-seq').textContent = a.sequences_total;
+    document.getElementById('k-reply-pill').textContent = `${a.reply_rate || 0}% reply`;
+    document.getElementById('nav-lead-count').textContent = a.total_leads;
+    document.getElementById('nav-call-count').textContent = a.calls_total || 0;
+    const ns = document.getElementById('nav-seq-count');
+    if (ns) ns.textContent = a.sequences_total || 0;
+
+    document.getElementById('ab-a').textContent = `${a.ab_stats?.A?.reply_rate || 0}% (${a.ab_stats?.A?.sent || 0})`;
+    document.getElementById('ab-b').textContent = `${a.ab_stats?.B?.reply_rate || 0}% (${a.ab_stats?.B?.sent || 0})`;
+
+    const maxStage = Math.max(1, ...BOARD_STAGES.map(s => a.by_stage?.[s] || 0));
+    document.getElementById('funnel-chart').innerHTML = BOARD_STAGES.map(s => {
+      const cnt = a.by_stage?.[s] || 0;
+      const pct = Math.round((cnt / maxStage) * 100);
+      return `<div class="funnel-row"><span style="font-weight:600;color:var(--ink-2)">${s}</span><div class="f-track"><div class="f-bar" style="width:${pct}%"></div></div><span class="mono" style="text-align:right;color:var(--muted)">${cnt}</span></div>`;
+    }).join('');
+
+    document.getElementById('activity-feed').innerHTML = (a.recent_events || []).slice(0, 7).map(e => `
+      <div class="evt">
+        <div><b>${e.company || 'Workspace'}</b> · ${e.detail || e.event_type}</div>
+        <span class="mono" style="white-space:nowrap">${(e.created_at || '').slice(11, 16)}</span>
+      </div>`).join('') || '<div style="color:var(--muted);font-size:12.5px">No recent signals yet.</div>';
+
+    // Overview priority table (top 6)
+    const top = [...allLeads].sort((x, y) => (y.score || 0) - (x.score || 0)).slice(0, 6);
+    document.getElementById('overview-table').innerHTML = buildTableHTML(top, true);
+
+    renderCRM();
+    renderEmailHub();
+    renderCallerSection();
+    renderStudio();
+  } catch (err) {
+    console.error('Sync failed:', err);
+  }
+}
+
+function buildTableHTML(list, compact = false) {
+  if (!list.length) return '<div style="padding:26px;text-align:center;color:var(--muted);font-size:13px">No accounts yet. Launch Auto Lead Hunter to discover real businesses.</div>';
+  return `<table>
+    <thead><tr>
+      <th>Account</th>
+      <th>Signals</th>
+      <th>Score</th>
+      <th>Stage</th>
+      ${compact ? '' : '<th>Est. Leak</th>'}
+      <th style="text-align:right">Actions</th>
+    </tr></thead>
+    <tbody>
+      ${list.map(l => {
+        const socCnt = Object.keys(l.enrichment?.socials || {}).length;
+        const revCnt = (l.enrichment?.reviews_found || []).length;
+        const triggers = l.enrichment?.buying_triggers || [];
+        const topTrig = triggers[0];
+        const init = (l.company || 'A').slice(0, 2).toUpperCase();
+        return `<tr style="cursor:pointer" onclick="openLead(${l.id})">
+          <td>
+            <div class="co-cell">
+              <div class="avatar">${init}</div>
+              <div>
+                <div class="co-name">${l.company}</div>
+                <div class="co-dom">${l.domain || l.website || '—'}${l.phone ? ' · ' + l.phone : ''}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              ${topTrig ? `<span class="pill pill-HOT">${topTrig.badge}</span>` : ''}
+              ${l.microsite_views ? `<span class="pill pill-good">👁 ${l.microsite_views} view${l.microsite_views>1?'s':''}</span>` : ''}
+              ${socCnt ? `<span class="pill pill-good">${socCnt} Socials</span>` : ''}
+              ${revCnt ? `<span class="pill pill-info">${revCnt} Reviews</span>` : ''}
+              ${l.pdf_path ? `<span class="pill pill-stage">PDF</span>` : ''}
+              ${!topTrig && !socCnt && !revCnt && !l.pdf_path ? '<span style="font-size:11.5px;color:var(--muted)">Unaudited</span>' : ''}
+            </div>
+          </td>
+          <td>
+            <span class="pill pill-${l.tier || 'COLD'}">${l.tier || 'COLD'} <span class="mono">${l.score || 0}</span></span>
+            <div class="score-bar"><div class="score-fill" style="width:${l.score || 0}%"></div></div>
+          </td>
+          <td><span class="pill pill-stage">${l.stage}</span></td>
+          ${compact ? '' : `<td class="mono" style="font-size:12px;color:var(--good);font-weight:600">${l.revenue_leak || '—'}</td>`}
+          <td style="text-align:right" onclick="event.stopPropagation()">
+            <div style="display:inline-flex;gap:6px">
+              ${l.microsite_slug ? `<a class="btn" href="/p/${l.microsite_slug}?preview=1" target="_blank" title="Preview Personalized Client Microsite (does not inflate prospect views)">Microsite ↗</a>` : ''}
+              <button class="btn-call" onclick="quickCall(${l.id})">Call</button>
+              <button onclick="openLead(${l.id})">Inspect</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+}
+
+function setTierFilter(t) {
+  tierFilter = t;
+  ['ALL','HOT','WARM','COLD'].forEach(x => document.getElementById('flt-' + x).className = (x === t) ? 'btn-primary' : '');
+  renderCRM();
+}
+function setCRMMode(m) {
+  crmMode = m;
+  document.getElementById('mode-table').className = m === 'table' ? 'btn-primary' : '';
+  document.getElementById('mode-kanban').className = m === 'kanban' ? 'btn-primary' : '';
+  document.getElementById('crm-table').style.display = m === 'table' ? 'block' : 'none';
+  document.getElementById('crm-kanban').style.display = m === 'kanban' ? 'grid' : 'none';
+  renderCRM();
+}
+
+function renderCRM() {
+  const q = (document.getElementById('crm-search')?.value || '').toLowerCase().trim();
+  const list = allLeads.filter(l => {
+    if (tierFilter !== 'ALL' && l.tier !== tierFilter) return false;
+    if (q && !(l.company||'').toLowerCase().includes(q) && !(l.domain||'').toLowerCase().includes(q) && !(l.niche||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById('crm-table').innerHTML = buildTableHTML(list, false);
+
+  const kb = document.getElementById('crm-kanban');
+  kb.innerHTML = '';
+  for (const st of BOARD_STAGES) {
+    const items = list.filter(x => x.stage === st);
+    const col = document.createElement('div');
+    col.className = 'k-col';
+    col.innerHTML = `<div class="k-head"><span>${st}</span><span class="mono">${items.length}</span></div>`;
+    for (const lead of items) {
+      const card = document.createElement('div');
+      card.className = 'k-card';
+      card.onclick = () => openLead(lead.id);
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
+          <div style="font-weight:600;font-size:13px">${lead.company}</div>
+          <span class="pill pill-${lead.tier || 'COLD'}">${lead.score || 0}</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:4px">${lead.domain || '—'}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
+          ${lead.pdf_path ? '<span class="pill pill-stage">PDF</span>' : ''}
+          ${lead.video_path ? '<span class="pill pill-stage">Video</span>' : ''}
+          ${lead.revenue_leak ? `<span class="pill pill-good">${lead.revenue_leak}</span>` : ''}
+        </div>`;
+      col.appendChild(card);
+    }
+    kb.appendChild(col);
+  }
+}
+
+function runAutoDiscover() {
+  const niche = document.getElementById('disc-niche').value.trim();
+  const location = document.getElementById('disc-location').value.trim();
+  const limit = document.getElementById('disc-limit').value;
+  const auto_audit = document.getElementById('disc-audit').checked;
+  const auto_sequence = document.getElementById('disc-seq').checked;
+  if (!niche || !location) return alert('Enter both niche and location.');
+
+  const log = document.getElementById('disc-log');
+  log.style.display = 'block';
+  log.textContent = `> Hunting "${niche}" in "${location}" (limit ${limit})...\n`;
+  const qs = new URLSearchParams({ niche, location, limit, auto_audit, auto_sequence });
+  const es = new EventSource('/api/v3/stream-discover?' + qs.toString());
+  es.onmessage = (ev) => {
+    const d = JSON.parse(ev.data);
+    log.textContent += `[${d.step.toUpperCase()}] ${d.message}\n`;
+    log.scrollTop = log.scrollHeight;
+    if (d.step === 'done') {
+      es.close();
+      loadAll();
+      document.getElementById('disc-results').innerHTML = buildTableHTML(d.data?.leads || [], false);
+      document.getElementById('disc-results').style.padding = '0';
+    }
+  };
+  es.onerror = () => {
+    es.close();
+    log.textContent += `[ERROR] Connection to backend lost. Ensure FastAPI is running on port 8000.\n`;
+    loadAll();
+  };
+}
+
+function runSingleLead() {
+  const company = document.getElementById('sl-company').value.trim();
+  const website = document.getElementById('sl-website').value.trim();
+  const contact_name = document.getElementById('sl-contact').value.trim();
+  const phone = document.getElementById('sl-phone').value.trim();
+  const niche = document.getElementById('sl-niche').value.trim();
+  const generate_video = document.getElementById('sl-video').checked;
+  if (!company) return alert('Enter a company name.');
+
+  const log = document.getElementById('sl-log');
+  log.style.display = 'block';
+  log.textContent = `> Running autonomous pipeline for "${company}"...\n`;
+  const qs = new URLSearchParams({ company, website, contact_name, phone, niche, generate_video });
+  const es = new EventSource('/api/v3/stream-pipeline?' + qs.toString());
+  es.onmessage = (ev) => {
+    const d = JSON.parse(ev.data);
+    log.textContent += `[${d.step.toUpperCase()}] ${d.message}\n`;
+    log.scrollTop = log.scrollHeight;
+    if (d.step === 'done') {
+      es.close();
+      loadAll();
+      if (d.data?.lead) openLead(d.data.lead.id);
+    }
+  };
+  es.onerror = () => {
+    es.close();
+    log.textContent += `[ERROR] Connection to backend lost.\n`;
+    loadAll();
+  };
+}
+
+function renderEmailHub() {
+  const pill = document.getElementById('em-mailer-pill');
+  if (pill) {
+    if (mailerStatus.configured) {
+      pill.className = 'pill pill-good';
+      pill.textContent = `● Mailer Ready (${mailerStatus.provider.toUpperCase()})`;
+    } else {
+      pill.className = 'pill pill-WARM';
+      pill.textContent = 'Mailer Unconfigured — set RESEND_API_KEY or SMTP in .env';
+    }
+  }
+  const sel = document.getElementById('em-lead-select');
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = allLeads.map(l => `<option value="${l.id}">#${l.id} ${l.company} (${l.tier} ${l.score})</option>`).join('') || '<option value="">No leads yet</option>';
+  if (prev && allLeads.some(l => String(l.id) === String(prev))) sel.value = prev;
+  if (sel.value) loadEmailHubLead(sel.value);
+}
+
+async function loadEmailHubLead(id) {
+  if (!id) return;
+  const res = await fetch('/api/v3/leads/' + id);
+  const lead = await res.json();
+  document.getElementById('em-to-email').value = lead.email || '';
+  const crit = lead.enrichment?.critic_report;
+  document.getElementById('em-critic-slot').innerHTML = crit ? `
+    <div class="box" style="border-color:var(--good);background:var(--good-soft)">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+        <b>Critic Agent Quality Gate: ${crit.final_score}/10 (${crit.verdict})</b>
+        <span class="pill pill-good">${crit.revised ? `Auto-Refined (${crit.initial_score} → ${crit.final_score})` : 'Passed First Draft'}</span>
+      </div>
+      <div style="font-size:12px;margin-top:4px">${(crit.critiques || []).join(' · ')}</div>
+    </div>` : '';
+  const seqs = lead.sequences || [];
+  document.getElementById('em-seq-list').innerHTML = seqs.length ? seqs.map(s => `
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+        <b>Day ${s.day_offset} · ${s.channel.toUpperCase()} · Variant ${s.variant}</b>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="pill pill-stage">${s.status}</span>
+          ${s.channel === 'email' && s.status !== 'CANCELLED' ? `<button class="btn-primary" style="padding:4px 10px;font-size:11.5px" onclick="sendHubEmail(${s.id}, this)">Send Email</button>` : ''}
+        </div>
+      </div>
+      <div style="color:var(--accent);font-weight:600;margin-bottom:5px">${s.subject}</div>
+      <pre>${s.body}</pre>
+    </div>`).join('') : '<div class="box" style="color:var(--muted)">No sequence generated for this account yet — click <b>Generate (Writer → Critic)</b> above!</div>';
+}
+
+async function genEmailHubSeq() {
+  const id = document.getElementById('em-lead-select').value;
+  if (!id) return alert('Select a lead first.');
+  const btn = document.getElementById('em-gen-btn');
+  btn.disabled = true; btn.textContent = 'Writer → Critic running…';
+  try {
+    await fetch(`/api/v3/leads/${id}/sequence`, { method: 'POST' });
+    await loadEmailHubLead(id);
+    loadAll();
+  } finally {
+    btn.disabled = false; btn.textContent = 'Generate (Writer → Critic)';
+  }
+}
+
+async function sendHubEmail(seqId, btn) {
+  const toEmail = document.getElementById('em-to-email').value.trim();
+  const fb = document.getElementById('em-feedback');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const res = await fetch(`/api/v3/sequences/${seqId}/send`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ to_email: toEmail, include_microsite_link: true })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || ('HTTP ' + res.status));
+    fb.innerHTML = `<div class="box" style="border-color:var(--good);color:var(--good)">✓ Sent to <b>${d.to_email}</b> via ${d.provider.toUpperCase()}</div>`;
+    loadEmailHubLead(document.getElementById('em-lead-select').value);
+    loadAll();
+  } catch (err) {
+    fb.innerHTML = `<div class="box" style="border-color:var(--hot);color:var(--hot)">✕ ${err.message}</div>`;
+    btn.disabled = false; btn.textContent = 'Send Email';
+  }
+}
+
+async function classifyEmailHubReply() {
+  const id = document.getElementById('em-lead-select').value;
+  const txt = document.getElementById('em-reply-input').value.trim();
+  if (!id || !txt) return alert('Select a lead and paste a reply first.');
+  const res = await fetch(`/api/v3/leads/${id}/classify-reply`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ reply_text: txt })
+  });
+  const d = await res.json();
+  const pillCls = d.category === 'INTERESTED' ? 'pill-good' : (d.category === 'UNSUBSCRIBE' ? 'pill-HOT' : 'pill-WARM');
+  document.getElementById('em-reply-out').innerHTML = `
+    <div class="box" style="border-color:var(--accent-border)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+        <span class="pill ${pillCls}">${d.category} · ${Math.round((d.confidence||0.85)*100)}%</span>
+        <span style="font-size:11.5px;color:var(--muted)">Stage → <b>${d.recommended_stage}</b>${d.cancelled_touches ? ` · Cancelled ${d.cancelled_touches} pending` : ''}</span>
+      </div>
+      <div style="font-size:12.5px;margin-bottom:8px">${d.summary || ''}</div>
+      ${d.suggested_reply ? `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase">Suggested Reply:</div><pre style="margin-top:4px">${d.suggested_reply}</pre>` : ''}
+    </div>`;
+  loadEmailHubLead(id);
+  loadAll();
+}
+
+function renderCallerSection() {
+  const sel = document.getElementById('call-lead-select');
+  const lvSel = document.getElementById('lv-lead-select');
+  const prev = sel.value;
+  const lvPrev = lvSel ? lvSel.value : '';
+  const opts = '<option value="">— Custom / General Tech Prospect —</option>' +
+    allLeads.map(l => `<option value="${l.id}">#${l.id} ${l.company} (${l.tier} ${l.score})${l.phone ? ' · ' + l.phone : ''}</option>`).join('');
+  sel.innerHTML = opts;
+  sel.value = prev;
+  if (lvSel) {
+    lvSel.innerHTML = opts;
+    if (lvPrev) lvSel.value = lvPrev;
+    else if (allLeads.length) lvSel.value = String(allLeads[0].id);
+  }
+
+  document.getElementById('call-history').innerHTML = allCalls.map(c => `
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>${c.company} ${c.phone ? '· ' + c.phone : ''}</b>
+        <span class="pill pill-good">${c.outcome}</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin:3px 0 8px">${c.mode} · Slack: ${c.slack_status} · ${(c.created_at||'').slice(0,16).replace('T',' ')}</div>
+      <div class="transcript">
+        ${(c.transcript || []).map(t => `<div class="msg ${t.speaker.includes('AI') ? 'msg-ai' : 'msg-user'}"><b>${t.speaker}</b>${t.text}</div>`).join('')}
+      </div>
+    </div>`).join('') || '<div style="color:var(--muted);font-size:13px">No AI calls triggered yet.</div>';
+}
+
+function prefillCaller(id) {
+  const lead = allLeads.find(x => String(x.id) === String(id));
+  if (!lead) return;
+  document.getElementById('call-company').value = lead.company || '';
+  document.getElementById('call-phone').value = lead.phone || '';
+  const cs = lead.enrichment?.call_script || {};
+  document.getElementById('call-opener').value = cs.opener || '';
+  const topGap = (lead.enrichment?.gaps || [])[0] || '';
+  document.getElementById('call-pitch').value = cs.value_pitch || (topGap ? `We audited ${lead.company} and spotted: ${topGap}. Plugging that typically recovers ${lead.revenue_leak || '$3k-$7k/mo'}.` : '');
+}
+
+async function triggerConsoleCall() {
+  const lead_id = document.getElementById('call-lead-select').value ? Number(document.getElementById('call-lead-select').value) : null;
+  const company = document.getElementById('call-company').value.trim();
+  const phone = document.getElementById('call-phone').value.trim();
+  const mode = document.getElementById('call-mode').value;
+  const opener = document.getElementById('call-opener').value.trim();
+  const value_pitch = document.getElementById('call-pitch').value.trim();
+  if (!lead_id && !company) return alert('Select a CRM account or enter a company name.');
+
+  try {
+    const res = await fetch('/api/v3/calls', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ lead_id, company, phone, mode, opener, value_pitch })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const c = await res.json();
+    document.getElementById('live-call-result').innerHTML = `
+      <div class="box" style="border-color:var(--good)">
+        <div style="display:flex;justify-content:space-between"><b>Call Completed · ${c.company}</b><span class="pill pill-good">${c.outcome}</span></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">${c.summary} (Slack: ${c.slack_status})</div>
+        <div class="transcript">${(c.transcript||[]).map(t => `<div class="msg ${t.speaker.includes('AI') ? 'msg-ai' : 'msg-user'}"><b>${t.speaker}</b>${t.text}</div>`).join('')}</div>
+      </div>`;
+    loadAll();
+  } catch (err) {
+    document.getElementById('live-call-result').innerHTML = `<div class="box" style="color:var(--hot)">Call failed: ${err.message}</div>`;
+  }
+}
+
+async function quickCall(id) {
+  await fetch(`/api/v3/leads/${id}/call`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({mode:'demo'}) });
+  await loadAll();
+  await openLead(id);
+  showTab('call', document.querySelectorAll('.drawer .tab')[1]);
+}
+
+function renderTelemetry(t) {
+  if (!t) return;
+  document.getElementById('nav-trace-count').textContent = t.total_calls || 0;
+  document.getElementById('t-calls').textContent = t.total_calls || 0;
+  document.getElementById('t-err').textContent = (t.error_rate_pct || 0) + '% error rate';
+  document.getElementById('t-lat').textContent = Math.round(t.avg_latency_ms || 0) + ' ms';
+  document.getElementById('t-cost').textContent = '$' + Number(t.total_cost_usd || 0).toFixed(4);
+  document.getElementById('t-tok').textContent = (t.total_tokens || 0).toLocaleString() + ' total tokens';
+  document.getElementById('t-qual').textContent = t.avg_quality_score ? (t.avg_quality_score + ' / 10') : '—';
+  document.getElementById('lf-pill').textContent = t.langfuse_enabled ? '● Langfuse Cloud Synced' : 'SQLite Local Tracing (Langfuse Optional)';
+
+  const traces = t.recent_traces || [];
+  document.getElementById('traces-table').innerHTML = traces.length ? `
+    <table>
+      <thead><tr><th>Operation</th><th>Model</th><th>Latency</th><th>Tokens</th><th>Est. Cost</th><th>Quality</th><th>Status</th><th>Time (UTC)</th></tr></thead>
+      <tbody>
+        ${traces.map(tr => `
+          <tr>
+            <td><b>${tr.operation}</b>${tr.detail ? `<div style="font-size:11px;color:var(--muted)">${tr.detail}</div>` : ''}</td>
+            <td class="mono" style="font-size:11.5px">${tr.model}</td>
+            <td class="mono">${tr.latency_ms} ms</td>
+            <td class="mono">${tr.total_tokens || 0}</td>
+            <td class="mono">$${Number(tr.estimated_cost_usd || 0).toFixed(5)}</td>
+            <td>${tr.quality_score != null ? `<span class="pill pill-good">${tr.quality_score}/10</span>` : '—'}</td>
+            <td><span class="pill ${tr.status === 'ok' ? 'pill-good' : 'pill-HOT'}">${tr.status}</span></td>
+            <td class="mono" style="font-size:11px;color:var(--muted)">${(tr.created_at || '').slice(11, 19)}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>` : '<div style="padding:26px;text-align:center;color:var(--muted);font-size:13px">No LLM traces recorded yet. Generate an outreach sequence or run an objection check to populate telemetry!</div>';
+}
+
+function renderStudio() {
+  const withMedia = allLeads.filter(l => l.pdf_path || l.video_path);
+  document.getElementById('studio-grid').innerHTML = withMedia.map(l => `
+    <div class="card" style="margin:0">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b>${l.company}</b>
+        <span class="pill pill-${l.tier || 'COLD'}">${l.tier} ${l.score}</span>
+      </div>
+      ${l.video_path ? `<video controls src="${l.video_path}"></video>` : '<div style="font-size:12px;color:var(--muted);padding:18px 0">No pitch video generated yet.</div>'}
+      <div style="display:flex;gap:8px;margin-top:10px">
+        ${l.pdf_path ? `<a class="btn" href="${l.pdf_path}" target="_blank">Executive PDF ↗</a>` : ''}
+        <button onclick="openLead(${l.id})">Inspect</button>
+      </div>
+    </div>`).join('') || '<div class="card" style="color:var(--muted);font-size:13px">No PDFs or pitch videos generated yet.</div>';
+}
+
+/* DRAWER */
+async function openLead(id) {
+  const res = await fetch('/api/v3/leads/' + id);
+  currentLead = await res.json();
+  document.getElementById('d-company').textContent = currentLead.company;
+  document.getElementById('d-sub').textContent = `${currentLead.website || 'No website'} · ${currentLead.phone || 'No phone'} · Score ${currentLead.score}/100 (${currentLead.tier}) · Leak ${currentLead.revenue_leak || 'N/A'}`;
+  document.getElementById('d-stage').value = currentLead.stage;
+  renderDrawerTabs();
+  document.getElementById('drawer-bg').style.display = 'flex';
+}
+function closeDrawer() { document.getElementById('drawer-bg').style.display = 'none'; }
+function showTab(name, el) {
+  document.querySelectorAll('.drawer .tab').forEach(t => t.classList.remove('active'));
+  if (el) el.classList.add('active');
+  ['audit','xray','call','outreach','media'].forEach(t => document.getElementById('tab-'+t).style.display = t===name ? 'block' : 'none');
+}
+
+function renderDrawerTabs() {
+  const e = currentLead.enrichment || {};
+  const socialEntries = Object.entries(e.socials || {});
+  const missingSoc = e.missing_socials || [];
+  const reviews = e.reviews_found || [];
+  const linkedin = e.linkedin_mentions || [];
+  const aiNeeds = e.ai_needs || [];
+
+  document.getElementById('tab-audit').innerHTML = `
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <button class="btn-primary" onclick="runAudit()">Run Full Footprint Audit & PDF</button>
+      ${currentLead.pdf_path ? `<a class="btn" href="${currentLead.pdf_path}" target="_blank">Download Executive PDF ↗</a>` : ''}
+    </div>
+
+    ${e.ai_summary ? `<div class="box" style="border-color:var(--accent-border);background:var(--accent-soft)"><b>AI Executive Summary</b><div style="margin-top:4px">${e.ai_summary}</div>${e.pitch_hook ? `<div style="margin-top:8px;font-style:italic;color:var(--accent)">“${e.pitch_hook}”</div>` : ''}</div>` : ''}
+
+    <div class="box">
+      <b>Social Media Presence</b>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        ${socialEntries.length ? socialEntries.map(([p, u]) => `<a class="btn" style="padding:4px 10px;font-size:11.5px;background:var(--good-soft);color:var(--good);border-color:transparent" href="${u}" target="_blank">✓ ${p.toUpperCase()} ↗</a>`).join('') : '<span style="color:var(--muted);font-size:12px">No active profiles found yet.</span>'}
+      </div>
+      ${missingSoc.length ? `<div style="margin-top:10px;font-size:11.5px;color:var(--muted)">Missing: ${missingSoc.map(p => `<span class="pill pill-HOT" style="margin-left:4px">${p}</span>`).join('')}</div>` : ''}
+    </div>
+
+    <div class="box">
+      <b>Google / Yelp / Trustpilot / Clutch Reviews (${reviews.length})</b>
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+        ${reviews.length ? reviews.map(r => `
+          <div style="background:var(--surface-subtle);padding:9px 11px;border-radius:8px;border:1px solid var(--border)">
+            <a href="${r.url}" target="_blank" style="color:var(--accent);font-weight:600;text-decoration:none;font-size:12.5px">${r.title || r.url} ↗</a>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:3px">${r.snippet || ''}</div>
+          </div>`).join('') : '<span style="color:var(--muted);font-size:12px">No review listings indexed yet.</span>'}
+      </div>
+    </div>
+
+    ${linkedin.length ? `<div class="box"><b>LinkedIn Mentions (${linkedin.length})</b><div style="margin-top:8px;display:flex;flex-direction:column;gap:5px">${linkedin.slice(0,4).map(r => `<a href="${r.url}" target="_blank" style="color:var(--info);font-size:12px;text-decoration:none">• ${r.title || r.url} ↗</a>`).join('')}</div></div>` : ''}
+
+    ${aiNeeds.length ? `<div class="box"><b>Evidence-Backed AI Opportunities</b><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">${aiNeeds.map(n => `
+      <div style="background:var(--surface-subtle);padding:9px 11px;border-radius:8px;border:1px solid var(--border)">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${n.need}</b><span class="pill pill-${n.priority === 'HIGH' ? 'HOT' : 'WARM'}">${n.priority || 'HIGH'}</span></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px">Proof: ${n.proof || ''}</div>
+        ${n.impact ? `<div style="font-size:11.5px;color:var(--good);margin-top:2px">Impact: ${n.impact}</div>` : ''}
+      </div>`).join('')}</div></div>` : ''}
+
+    <div class="box">
+      <b>Technical Stack & Signals</b><br/>
+      Tech: ${(e.tech_stack || []).join(', ') || 'Undetected'} · Ad Pixels: ${(e.ad_pixels || []).join(', ') || 'None'}<br/>
+      TTFB: <span class="mono">${e.ttfb_ms || 0}ms</span> · SSL: ${e.ssl ? 'Yes' : 'No'} · Chat: ${e.has_chat_widget ? 'Yes' : 'Missing'} · Booking: ${e.has_booking_link ? 'Yes' : 'Missing'}<br/>
+      Email: ${currentLead.email || '—'} · Phone: ${currentLead.phone || '—'}
+    </div>`;
+
+  const comps = e.competitors || [];
+  const triggers = e.buying_triggers || [];
+  const msUrl = currentLead.microsite_slug ? `${window.location.origin}/p/${currentLead.microsite_slug}` : '';
+  document.getElementById('tab-xray').innerHTML = `
+    <div class="box" style="border-color:var(--accent-border);background:var(--accent-soft)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div>
+          <b>Personalized Client Microsite & Live AI Receptionist</b>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px">Send this private link to the prospect — tracks live views & lets them test an AI bot trained on their own site.</div>
+        </div>
+        <span class="pill pill-good">👁 ${currentLead.microsite_views || 0} views</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+        ${msUrl ? `<input readonly value="${msUrl}" style="flex:1;min-width:220px" /><button onclick="navigator.clipboard.writeText('${msUrl}');this.textContent='Copied!'">Copy Prospect Link</button><a class="btn btn-primary" href="/p/${currentLead.microsite_slug}?preview=1" target="_blank">Preview Microsite ↗</a>` : '<button class="btn-primary" onclick="runXray()">Generate Microsite & Run Competitor X-Ray</button>'}
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px"><button class="btn-primary" onclick="runXray()" id="xray-btn">Run Local Competitor X-Ray & Intent Radar</button></div>
+
+    <div class="box">
+      <b>High-Intent Buying Triggers (${triggers.length})</b>
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+        ${triggers.length ? triggers.map(t => `
+          <div style="background:var(--surface-subtle);padding:9px 11px;border-radius:8px;border:1px solid var(--border)">
+            <div style="display:flex;justify-content:space-between;align-items:center"><b>${t.title}</b><span class="pill pill-${t.severity==='CRITICAL'?'HOT':'WARM'}">${t.badge}</span></div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px">${t.detail}</div>
+          </div>`).join('') : '<span style="color:var(--muted);font-size:12px">Click Run Competitor X-Ray & Intent Radar above to scan ad-bleed & hiring triggers.</span>'}
+      </div>
+    </div>
+
+    <div class="box">
+      <b>Local Competitor X-Ray Benchmark (${comps.length} local rivals)</b>
+      ${e.fomo_summary ? `<div style="font-size:12.5px;color:var(--accent);margin:6px 0 10px;font-weight:500">${e.fomo_summary}</div>` : ''}
+      ${comps.length ? `
+        <table style="margin-top:6px">
+          <thead><tr><th>Business</th><th>Chat</th><th>Booking</th><th>Pixels</th><th>Socials</th></tr></thead>
+          <tbody>
+            <tr style="background:var(--accent-soft)"><td><b>${currentLead.company} (Target)</b></td><td>${e.has_chat_widget?'✓':'✕'}</td><td>${e.has_booking_link?'✓':'✕'}</td><td>${(e.ad_pixels||[]).length}</td><td>${Object.keys(e.socials||{}).length}</td></tr>
+            ${comps.map(c => `<tr><td>${c.company}</td><td>${c.has_chat?'✓':'✕'}</td><td>${c.has_booking?'✓':'✕'}</td><td>${(c.ad_pixels||[]).length}</td><td>${c.social_count||0}</td></tr>`).join('')}
+          </tbody>
+        </table>` : '<div style="color:var(--muted);font-size:12px;margin-top:6px">No local rivals benchmarked yet — click Run Local Competitor X-Ray above.</div>'}
+    </div>`;
+
+  const calls = currentLead.calls || [];
+  document.getElementById('tab-call').innerHTML = `
+    <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+      <input id="d-call-phone" value="${currentLead.phone || ''}" placeholder="Phone number (optional in demo mode)" style="flex:1" />
+      <select id="d-call-mode" style="width:155px"><option value="demo">AI Demo Call</option><option value="vapi">Vapi.ai</option><option value="retell">Retell AI</option></select>
+      <button class="btn-primary" onclick="callCurrentLead()">Trigger AI Call</button>
+    </div>
+    ${calls.map(c => `
+      <div class="box">
+        <div style="display:flex;justify-content:space-between"><b>${c.outcome}</b><span style="font-size:11.5px;color:var(--muted)">${c.mode} · Slack: ${c.slack_status}</span></div>
+        <div class="transcript">${(c.transcript||[]).map(t => `<div class="msg ${t.speaker.includes('AI') ? 'msg-ai' : 'msg-user'}"><b>${t.speaker}</b>${t.text}</div>`).join('')}</div>
+      </div>`).join('') || '<div class="box" style="color:var(--muted)">No AI calls made to this account yet.</div>'}`;
+
+  const seqs = currentLead.sequences || [];
+  const crit = e.critic_report;
+  const mailerPill = mailerStatus.configured
+    ? `<span class="pill pill-good">● Mailer Ready (${mailerStatus.provider.toUpperCase()})</span>`
+    : `<span class="pill pill-WARM">Mailer Unconfigured (set RESEND_API_KEY or SMTP in .env)</span>`;
+  document.getElementById('tab-outreach').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn-primary" onclick="genSeq()">Generate 3-Touch Sequence (Writer → Critic)</button>
+      ${mailerPill}
+    </div>
+    ${crit ? `<div class="box" style="border-color:var(--good);background:var(--good-soft)">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+        <b>Critic Agent Quality Gate: ${crit.final_score}/10 (${crit.verdict})</b>
+        <span class="pill pill-good">${crit.revised ? `Auto-Refined (${crit.initial_score} → ${crit.final_score})` : 'Passed First Draft'}</span>
+      </div>
+      <div style="font-size:12px;color:var(--ink-2);margin-top:4px">${(crit.critiques || []).join(' · ')}</div>
+    </div>` : ''}
+    <div class="box" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <label style="font-size:12px;font-weight:600;color:var(--muted)">Send To:</label>
+      <input id="seq-to-email" value="${currentLead.email || ''}" placeholder="recipient@company.com (or your email to test)" style="flex:1;min-width:220px" />
+    </div>
+    <div id="send-feedback" style="margin-bottom:10px"></div>
+    ${seqs.map(s => `
+      <div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+          <b>Day ${s.day_offset} · ${s.channel.toUpperCase()} · Variant ${s.variant}</b>
+          <div style="display:flex;gap:6px;align-items:center">
+            ${s.channel === 'email' && s.status !== 'CANCELLED' ? `<button class="btn-primary" style="padding:4px 10px;font-size:11.5px" onclick="sendSeqEmail(${s.id}, this)">Send Email</button>` : ''}
+            <select onchange="setSeqStatus(${s.id}, this.value)" style="width:auto;padding:3px 8px">
+              ${['DRAFT','SCHEDULED','SENT','REPLIED','BOUNCED','CANCELLED'].map(st => `<option ${s.status===st?'selected':''}>${st}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div style="color:var(--accent);font-weight:600;margin-bottom:6px">${s.subject}</div>
+        <pre>${s.body}</pre>
+      </div>`).join('') || '<div class="box" style="color:var(--muted)">No sequence generated yet.</div>'}
+    <div class="box" style="border-color:var(--accent-border)">
+      <b>AI Inbound Reply Classifier & Auto-Router</b>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">Paste any prospect reply to auto-classify (INTERESTED / OBJECTION / NOT_NOW / UNSUBSCRIBE / OOO), update CRM stage, and draft a response.</div>
+      <textarea id="reply-input" rows="2" placeholder="e.g. 'Sounds interesting, can we talk Thursday?' or 'Please remove me from your list'…" style="margin:8px 0"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-primary" onclick="runClassifyReply()">Classify & Auto-Route Reply</button>
+        <button onclick="runObjectionFromReply()">Draft 2 Objection Counters</button>
+      </div>
+      <div id="obj-out" style="margin-top:10px"></div>
+    </div>`;
+
+  document.getElementById('tab-media').innerHTML = `
+    <div style="margin-bottom:12px"><button class="btn-primary" onclick="genPitch()">Generate Personalized Voice + 720p Pitch Video</button></div>
+    ${currentLead.video_path ? `<div class="box"><b>Personalized 720p Pitch Video</b><video controls src="${currentLead.video_path}"></video></div>` : '<div class="box" style="color:var(--muted)">No pitch video generated yet.</div>'}
+    ${currentLead.audio_path ? `<div class="box"><b>AI Neural Voice Note (MP3)</b><audio controls src="${currentLead.audio_path}"></audio></div>` : ''}`;
+}
+
+async function moveStage(stage) {
+  await fetch(`/api/v3/leads/${currentLead.id}/stage`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({stage}) });
+  loadAll();
+}
+async function deleteCurrentLead() {
+  if (!confirm('Delete this account from CRM?')) return;
+  await fetch(`/api/v3/leads/${currentLead.id}`, { method:'DELETE' });
+  closeDrawer(); loadAll();
+}
+async function runAudit() {
+  await fetch(`/api/v3/leads/${currentLead.id}/deep-audit`, { method:'POST' });
+  await openLead(currentLead.id); loadAll();
+}
+async function runXray() {
+  const btn = document.getElementById('xray-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Scanning local rivals & intent…'; }
+  await fetch(`/api/v3/leads/${currentLead.id}/xray`, { method:'POST' });
+  await openLead(currentLead.id);
+  showTab('xray', document.querySelectorAll('.drawer .tab')[1]);
+  loadAll();
+}
+async function callCurrentLead() {
+  const phone = document.getElementById('d-call-phone').value.trim();
+  const mode = document.getElementById('d-call-mode').value;
+  await fetch(`/api/v3/leads/${currentLead.id}/call`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({phone, mode}) });
+  await openLead(currentLead.id); loadAll();
+}
+async function genSeq() {
+  await fetch(`/api/v3/leads/${currentLead.id}/sequence`, { method:'POST' });
+  await openLead(currentLead.id); loadAll();
+}
+async function setSeqStatus(id, status) {
+  await fetch(`/api/v3/sequences/${id}/status`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status}) });
+  loadAll();
+}
+async function sendSeqEmail(seqId, btn) {
+  const toEmail = (document.getElementById('seq-to-email')?.value || '').trim();
+  const fb = document.getElementById('send-feedback');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  try {
+    const res = await fetch(`/api/v3/sequences/${seqId}/send`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ to_email: toEmail, include_microsite_link: true })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || ('HTTP ' + res.status));
+    fb.innerHTML = `<div class="box" style="border-color:var(--good);color:var(--good)">✓ Email sent to <b>${d.to_email}</b> via ${d.provider.toUpperCase()} (ID: ${d.message_id || 'ok'})</div>`;
+    await openLead(currentLead.id);
+    showTab('outreach', document.querySelectorAll('.drawer .tab')[3]);
+    loadAll();
+  } catch (err) {
+    fb.innerHTML = `<div class="box" style="border-color:var(--hot);color:var(--hot)">✕ ${err.message}</div>`;
+    if (btn) { btn.disabled = false; btn.textContent = 'Send Email'; }
+  }
+}
+async function runClassifyReply() {
+  const txt = document.getElementById('reply-input').value.trim();
+  if (!txt) return;
+  const res = await fetch(`/api/v3/leads/${currentLead.id}/classify-reply`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ reply_text: txt })
+  });
+  const d = await res.json();
+  const pillCls = d.category === 'INTERESTED' ? 'pill-good' : (d.category === 'UNSUBSCRIBE' ? 'pill-HOT' : 'pill-WARM');
+  document.getElementById('obj-out').innerHTML = `
+    <div style="padding:10px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span class="pill ${pillCls}">${d.category} · ${Math.round((d.confidence||0.85)*100)}%</span>
+        <span style="font-size:11.5px;color:var(--muted)">Stage → <b>${d.recommended_stage}</b>${d.cancelled_touches ? ` · Cancelled ${d.cancelled_touches} pending touch(es)` : ''}</span>
+      </div>
+      <div style="font-size:12.5px;margin-bottom:6px">${d.summary || ''}</div>
+      ${d.suggested_reply ? `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase">Suggested Reply:</div><pre style="margin-top:4px">${d.suggested_reply}</pre>` : ''}
+    </div>`;
+  loadAll();
+}
+async function runObjectionFromReply() {
+  const txt = document.getElementById('reply-input').value.trim();
+  if (!txt) return;
+  const res = await fetch(`/api/v3/leads/${currentLead.id}/objection`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({prospect_reply: txt}) });
+  const d = await res.json();
+  document.getElementById('obj-out').innerHTML = `<div style="font-size:12.5px"><b>Strategy:</b> ${d.strategy}</div>` +
+    (d.responses || []).map(r => `<div style="margin-top:8px;padding:10px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:8px"><b>${r.tone}</b><pre style="margin-top:4px">${r.reply}</pre></div>`).join('');
+}
+async function genPitch() {
+  await fetch(`/api/v3/leads/${currentLead.id}/generate-pitch`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({}) });
+  await openLead(currentLead.id); loadAll();
+}
+
+/* LIVE TWO-WAY INTERACTIVE VOICE AGENT */
+let lvActive = false;
+let lvHistory = [];
+let lvTranscript = [];
+let lvTimerHandle = null;
+let lvSeconds = 0;
+let lvAudio = null;
+let lvRecognition = null;
+
+function _lvSetState(state, title, sub) {
+  const orb = document.getElementById('lv-orb');
+  orb.className = 'voice-orb' + (state === 'listening' ? ' listening' : state === 'speaking' ? ' speaking' : '');
+  document.getElementById('lv-status-title').textContent = title;
+  document.getElementById('lv-status-sub').textContent = sub;
+  document.getElementById('lv-badge').textContent = state.toUpperCase();
+}
+
+function _lvAppend(speaker, text) {
+  lvTranscript.push({ speaker, text });
+  const box = document.getElementById('lv-transcript');
+  box.style.display = 'flex';
+  const row = document.createElement('div');
+  const isAI = speaker.includes('AI');
+  row.style.cssText = `padding:8px 12px;border-radius:8px;max-width:88%;align-self:${isAI?'flex-start':'flex-end'};background:${isAI?'rgba(200,90,43,.22)':'rgba(16,185,129,.2)'};color:#F8FAFC`;
+  row.innerHTML = `<div style="font-size:10px;opacity:.7;text-transform:uppercase;margin-bottom:2px">${speaker}</div><div>${text}</div>`;
+  box.appendChild(row);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function startLiveVoiceCall() {
+  lvActive = true;
+  lvHistory = [];
+  lvTranscript = [];
+  lvSeconds = 0;
+  document.getElementById('lv-transcript').innerHTML = '';
+  document.getElementById('lv-start-btn').style.display = 'none';
+  document.getElementById('lv-mic-btn').style.display = 'inline-flex';
+  document.getElementById('lv-end-btn').style.display = 'inline-flex';
+  document.getElementById('lv-type-row').style.display = 'flex';
+  clearInterval(lvTimerHandle);
+  lvTimerHandle = setInterval(() => {
+    lvSeconds++;
+    const m = String(Math.floor(lvSeconds / 60)).padStart(2, '0');
+    const s = String(lvSeconds % 60).padStart(2, '0');
+    document.getElementById('lv-timer').textContent = `${m}:${s}`;
+  }, 1000);
+
+  await _lvTurn('', true);
+}
+
+async function _lvTurn(userText, isOpening = false) {
+  if (!lvActive) return;
+  if (!isOpening && userText) {
+    _lvAppend('You (Caller / Prospect)', userText);
+  }
+  _lvSetState('thinking', 'AI Voice Agent is thinking…', 'Generating live response & neural speech');
+
+  const leadVal = document.getElementById('lv-lead-select').value;
+  const leadObj = allLeads.find(x => String(x.id) === String(leadVal));
+  const payload = {
+    lead_id: leadVal ? Number(leadVal) : null,
+    company: leadObj ? leadObj.company : 'Demo Tech Prospect',
+    service_focus: document.getElementById('lv-service').value,
+    agent_role: document.getElementById('lv-role').value,
+    voice: document.getElementById('lv-voice').value,
+    user_speech: userText,
+    history: lvHistory,
+    is_opening: isOpening
+  };
+
+  try {
+    const res = await fetch('/api/v3/voice-call/turn', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (!lvActive) return;
+    if (!isOpening && userText) lvHistory.push({ role: 'user', content: userText });
+    lvHistory.push({ role: 'assistant', content: d.reply });
+    _lvAppend('AI Voice Agent', d.reply);
+
+    if (d.audio_base64) {
+      _lvSetState('speaking', 'AI Voice Agent is speaking…', 'Listen on your speakers — mic will open automatically right after');
+      if (lvAudio) { lvAudio.pause(); }
+      lvAudio = new Audio('data:audio/mp3;base64,' + d.audio_base64);
+      lvAudio.onended = () => { if (lvActive) startMicListen(); };
+      lvAudio.onerror = () => { if (lvActive) startMicListen(); };
+      await lvAudio.play().catch(() => { if (lvActive) startMicListen(); });
+    } else {
+      startMicListen();
+    }
+  } catch (err) {
+    _lvSetState('error', 'Voice turn failed: ' + err.message, 'Check FastAPI on port 8000');
+  }
+}
+
+function startMicListen() {
+  if (!lvActive) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    _lvSetState('ready', 'Mic API unavailable — type your reply below', 'Use Chrome/Edge for live mic or type below');
+    return;
+  }
+  try {
+    if (lvRecognition) { try { lvRecognition.abort(); } catch(e){} }
+    lvRecognition = new SR();
+    lvRecognition.lang = 'en-US';
+    lvRecognition.interimResults = false;
+    lvRecognition.maxAlternatives = 1;
+    lvRecognition.onstart = () => _lvSetState('listening', 'Listening to your microphone…', 'Speak naturally now (or type below)');
+    lvRecognition.onresult = (ev) => {
+      const spoken = ev.results[0][0].transcript;
+      if (spoken && spoken.trim()) _lvTurn(spoken.trim(), false);
+    };
+    lvRecognition.onerror = (ev) => {
+      if (lvActive) _lvSetState('ready', 'Mic paused (' + ev.error + ') — click "Speak Now" or type below', 'Ready for your next turn');
+    };
+    lvRecognition.start();
+  } catch (e) {
+    _lvSetState('ready', 'Click "Speak Now (Mic)" or type below', 'Ready for your reply');
+  }
+}
+
+function toggleMicListen() {
+  if (lvAudio) { lvAudio.pause(); }
+  startMicListen();
+}
+
+function sendTypedVoiceTurn() {
+  const inp = document.getElementById('lv-text-input');
+  const txt = inp.value.trim();
+  if (!txt || !lvActive) return;
+  inp.value = '';
+  if (lvRecognition) { try { lvRecognition.abort(); } catch(e){} }
+  if (lvAudio) { lvAudio.pause(); }
+  _lvTurn(txt, false);
+}
+
+async function endLiveVoiceCall() {
+  lvActive = false;
+  clearInterval(lvTimerHandle);
+  if (lvRecognition) { try { lvRecognition.abort(); } catch(e){} }
+  if (lvAudio) { lvAudio.pause(); }
+  document.getElementById('lv-start-btn').style.display = 'inline-flex';
+  document.getElementById('lv-mic-btn').style.display = 'none';
+  document.getElementById('lv-end-btn').style.display = 'none';
+  document.getElementById('lv-type-row').style.display = 'none';
+  _lvSetState('saved', 'Call ended & saved to CRM!', 'Check Call History below to review the full transcript');
+
+  if (lvTranscript.length) {
+    const leadVal = document.getElementById('lv-lead-select').value;
+    const leadObj = allLeads.find(x => String(x.id) === String(leadVal));
+    await fetch('/api/v3/voice-call/save', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        lead_id: leadVal ? Number(leadVal) : null,
+        company: leadObj ? leadObj.company : 'Demo Tech Prospect',
+        service_focus: document.getElementById('lv-service').value,
+        outcome: 'LIVE_VOICE_DEMO_COMPLETED',
+        transcript: lvTranscript
+      })
+    });
+    loadAll();
+  }
+}
+
+loadAll();
+</script>
+</body>
+</html>

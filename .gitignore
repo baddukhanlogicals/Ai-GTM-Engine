@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+*.env.local
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local SQLite DB & generated media
+*.db
+*.db-shm
+*.db-wal
+agent-service/media/
+
+# n8n local data
+.n8n/
+
+# Backups & OS
+*.bak
+*.bak*
+.DS_Store
+Thumbs.db
