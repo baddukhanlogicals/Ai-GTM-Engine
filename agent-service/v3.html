@@ -888,6 +888,7 @@
       <div class="card" style="padding:0;overflow:hidden">
         <div class="card-head" style="padding:16px 18px 12px;margin:0;border-bottom:1px solid var(--border)">
           <div class="card-title">Discovered Batch Results</div>
+          <button class="btn-primary" onclick="runBatchAudit(10, this)">⚡ Batch Audit Next 10 Unaudited</button>
         </div>
         <div id="disc-results" style="padding:18px;color:var(--muted);font-size:13px">Enter a niche and city above to hunt real businesses. Every discovered lead is automatically deduplicated and saved to your CRM.</div>
       </div>
@@ -902,6 +903,7 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <input id="crm-search" placeholder="Filter company, domain, niche…" style="width:220px" oninput="renderCRM()" />
+          <button class="btn-primary" onclick="runBatchAudit(10, this)">⚡ Audit Next 10</button>
           <button onclick="setTierFilter('ALL')" id="flt-ALL" class="btn-primary">All</button>
           <button onclick="setTierFilter('HOT')" id="flt-HOT">HOT</button>
           <button onclick="setTierFilter('WARM')" id="flt-WARM">WARM</button>
@@ -1592,16 +1594,30 @@ function onLocationPreset(val) {
 
 function onLimitChange(val) {
   const n = Number(val);
-  const auditCb = document.getElementById('disc-audit');
   const note = document.getElementById('disc-limit-note');
   if (n > 25) {
-    if (auditCb.checked) {
-      auditCb.checked = false;
-      toast(`Fast batch mode: turned off auto-audit for ${n} leads (audit best leads anytime!)`);
-    }
-    note.textContent = `Fast batch mode (${n} max) · Multi-angle concurrent search · Stop anytime`;
+    note.textContent = `Large batch (${n} max) · Tip: uncheck Auto-Audit for fast discovery, then click "⚡ Batch Audit Next 10"`;
   } else {
     note.textContent = 'Multi-angle search · Deduplicated by domain';
+  }
+}
+
+async function runBatchAudit(limit, btn) {
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = `Auditing ${limit} leads in parallel…`; }
+  toast(`Running parallel deep audit on up to ${limit} unaudited leads…`);
+  try {
+    const res = await fetch('/api/v3/leads/batch-audit', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ limit })
+    });
+    const d = await res.json();
+    await loadAll();
+    toast(`✓ Audited ${d.audited} leads — scores, HOT/WARM/COLD, PDFs & Microsites ready!`, 'good');
+  } catch (e) {
+    toast('Batch audit failed: ' + e.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
   }
 }
 

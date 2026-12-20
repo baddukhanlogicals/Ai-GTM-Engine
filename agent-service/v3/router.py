@@ -92,6 +92,10 @@ class WorkspaceSettingsIn(BaseModel):
     default_service: Optional[str] = None
 
 
+class BatchAuditIn(BaseModel):
+    limit: int = Field(default=10, ge=1, le=50)
+
+
 class ObjectionIn(BaseModel):
     prospect_reply: str
 
@@ -413,6 +417,52 @@ async def api_delete_lead(lead_id: int):
     if not db.delete_lead(lead_id):
         raise HTTPException(status_code=404, detail="Lead not found")
     return {"deleted": True, "id": lead_id}
+
+
+@router.post("/leads/batch-audit")
+async def api_batch_audit(payload: BatchAuditIn = BatchAuditIn()):
+    """Audit up to N unaudited (score=0) leads concurrently (5 at a time) so HOT/WARM/COLD, leaks, PDFs & microsites populate fast."""
+    import asyncio as _asyncio
+
+    unaudited = [l for l in db.list_leads() if (l.get("score") or 0) == 0][: payload.limit]
+    if not unaudited:
+        return {"audited": 0, "leads": []}
+
+    sem = _asyncio.Semaphore(5)
+
+    async def _audit_one(lead: Dict[str, Any]) -> Dict[str, Any]:
+        async with sem:
+            try:
+                enr = await deep_enrich_website(
+                    lead.get("website", ""),
+                    lead.get("company", ""),
+                    niche=lead.get("niche", ""),
+                    location=lead.get("location", ""),
+                )
+                enr["buying_triggers"] = await detect_buying_triggers(lead, enr)
+                enr["site_context"] = await scrape_site_context(lead.get("website", ""))
+                pdf_url = generate_audit_pdf(lead, enr)
+                slug = db.ensure_microsite_slug(lead["id"])
+                upd: Dict[str, Any] = {
+                    "domain": enr.get("domain") or lead.get("domain", ""),
+                    "score": enr.get("opportunity_score", 50),
+                    "tier": enr.get("tier", "WARM"),
+                    "revenue_leak": enr.get("revenue_leak", ""),
+                    "enrichment": enr,
+                    "pdf_path": pdf_url,
+                    "microsite_slug": slug,
+                    "stage": "AUDITED" if lead.get("stage") == "NEW" else lead.get("stage"),
+                }
+                if not lead.get("email") and enr.get("emails_found"):
+                    upd["email"] = enr["emails_found"][0]
+                if not lead.get("phone") and enr.get("phones_found"):
+                    upd["phone"] = enr["phones_found"][0]
+                return db.update_lead(lead["id"], upd)
+            except Exception:
+                return lead
+
+    updated_leads = list(await _asyncio.gather(*[_audit_one(l) for l in unaudited]))
+    return {"audited": len(updated_leads), "leads": updated_leads}
 
 
 @router.post("/leads/{lead_id}/deep-audit")
