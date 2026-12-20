@@ -136,14 +136,38 @@
 
   /* Main & Topbar */
   main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  /* Sleek Segmented Glass Topbar */
   .topbar {
-    height: 58px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between;
+    height: 62px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between;
     border-bottom: 1px solid var(--border); background: var(--bg);
-    position: sticky; top: 0; z-index: 20;
+    position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px);
   }
   .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .crumb b { color: var(--ink); font-weight: 600; }
-  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; }
+  .tool-group {
+    display: inline-flex; align-items: center; padding: 3px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border); gap: 2px;
+  }
+  .tool-btn {
+    background: transparent; border: none; color: var(--muted); padding: 6px 10px;
+    border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; text-decoration: none; transition: .15s;
+  }
+  .tool-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+  .tool-btn:hover { background: var(--surface-hover); color: var(--ink); border: none; }
+  .btn-glow {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+    color: #FFFFFF; border: none; padding: 8px 15px; border-radius: 9px; font-weight: 700;
+    box-shadow: 0 4px 16px rgba(200,90,43,.28), inset 0 1px 0 rgba(255,255,255,.22);
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+  }
+  .btn-glow:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 8px 24px rgba(200,90,43,.38), inset 0 1px 0 rgba(255,255,255,.3); color: #FFFFFF; }
+  [data-theme="dark"] .btn-glow {
+    color: #04130D;
+    box-shadow: 0 4px 20px rgba(52,211,153,.32), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  [data-theme="dark"] .btn-glow:hover { color: #04130D; box-shadow: 0 8px 28px rgba(52,211,153,.46); }
 
   button, .btn {
     font-family: inherit; font-size: 12.5px; font-weight: 600;
@@ -310,36 +334,90 @@
     margin-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;
   }
 
-  /* Overview Hero Banner (High-Craft Visual Anchor) */
+  /* Overview Hero Banner (Raycast / Linear / Vercel High-Craft Visual) */
   .hero-banner {
-    position: relative; overflow: hidden; border-radius: 16px;
-    background: linear-gradient(135deg, #161514 0%, #231E1A 55%, #2D1F18 100%);
-    color: #F9F8F6; padding: 26px 28px; margin-bottom: 20px;
-    border: 1px solid rgba(255,255,255,.08);
-    display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;
+    position: relative; overflow: hidden; border-radius: 18px;
+    background: linear-gradient(135deg, #141210 0%, #1E1915 52%, #291B13 100%);
+    color: #F9F8F6; padding: 28px 30px; margin-bottom: 22px;
+    border: 1px solid rgba(255,255,255,.1);
+    box-shadow: 0 16px 40px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.14);
+    display: grid; grid-template-columns: 1.35fr 1fr; gap: 26px; align-items: center;
   }
   .hero-banner::before {
-    content: ''; position: absolute; top: -60px; right: -40px; width: 320px; height: 320px;
-    background: radial-gradient(circle, rgba(200,90,43,.42) 0%, rgba(200,90,43,0) 70%);
+    content: ''; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px);
+    background-size: 22px 22px; mask-image: linear-gradient(120deg, rgba(0,0,0,.55), transparent 75%);
+    pointer-events: none;
+  }
+  .hero-banner::after {
+    content: ''; position: absolute; top: -80px; right: -40px; width: 380px; height: 380px;
+    background: radial-gradient(circle, rgba(200,90,43,.45) 0%, rgba(200,90,43,0) 68%);
     pointer-events: none;
   }
   [data-theme="dark"] .hero-banner {
-    background: linear-gradient(135deg, #0D1518 0%, #102022 55%, #0F2922 100%);
+    background: linear-gradient(135deg, #0A1014 0%, #0D1A1D 52%, #0B251F 100%);
+    border-color: rgba(52,211,153,.18);
   }
-  [data-theme="dark"] .hero-banner::before {
-    background: radial-gradient(circle, rgba(52,211,153,.32) 0%, rgba(52,211,153,0) 70%);
+  [data-theme="dark"] .hero-banner::after {
+    background: radial-gradient(circle, rgba(52,211,153,.32) 0%, rgba(52,211,153,0) 68%);
   }
-  .hero-banner h1 { font-size: 24px; font-weight: 800; color: #FFFFFF; margin-top: 6px; }
-  .hero-banner p { font-size: 13.5px; color: rgba(248,250,252,.72); margin-top: 5px; max-width: 580px; }
+  .hero-banner h1 { font-size: 26px; font-weight: 800; color: #FFFFFF; margin-top: 10px; line-height: 1.18; letter-spacing: -.03em; }
+  .hero-banner h1 span {
+    background: linear-gradient(90deg, #FDBA74 0%, #FB923C 50%, #FDE68A 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  [data-theme="dark"] .hero-banner h1 span {
+    background: linear-gradient(90deg, #6EE7B7 0%, #34D399 55%, #A7F3D0 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero-banner p { font-size: 13.5px; color: rgba(248,250,252,.72); margin-top: 8px; max-width: 540px; line-height: 1.55; }
   .hero-badge {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
-    letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px;
-    background: rgba(255,255,255,.1); color: #FDE68A; border: 1px solid rgba(255,255,255,.14);
+    display: inline-flex; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase; padding: 4px 11px; border-radius: 999px;
+    background: rgba(255,255,255,.08); color: #FDE68A; border: 1px solid rgba(255,255,255,.14);
+    backdrop-filter: blur(8px);
   }
-  .hero-btn-ghost {
-    background: rgba(255,255,255,.09); color: #FFFFFF; border: 1px solid rgba(255,255,255,.18);
+  [data-theme="dark"] .hero-badge { color: #6EE7B7; border-color: rgba(52,211,153,.28); background: rgba(52,211,153,.1); }
+
+  /* Inline Hero Quick-Launch Bar */
+  .hero-launch {
+    margin-top: 18px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+    padding: 6px; border-radius: 12px; backdrop-filter: blur(10px); max-width: 560px;
   }
-  .hero-btn-ghost:hover { background: rgba(255,255,255,.18); color: #FFFFFF; border-color: rgba(255,255,255,.35); }
+  .hero-launch input {
+    flex: 1; min-width: 180px; background: transparent; border: none; color: #FFFFFF;
+    padding: 8px 10px; font-size: 13px;
+  }
+  .hero-launch input::placeholder { color: rgba(255,255,255,.48); }
+  .hero-launch input:focus { background: transparent; }
+
+  .hero-sub-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .hero-chip {
+    background: rgba(255,255,255,.07); color: rgba(255,255,255,.88);
+    border: 1px solid rgba(255,255,255,.14); padding: 6px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; cursor: pointer; transition: .15s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .hero-chip:hover { background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.32); transform: translateY(-1px); }
+
+  /* Right-Side Visual Pipeline Widget */
+  .hero-visual {
+    position: relative; z-index: 1; background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 16px 18px;
+    backdrop-filter: blur(12px);
+  }
+  .hv-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: rgba(255,255,255,.6); margin-bottom: 12px; font-weight: 700; }
+  .hv-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hv-node {
+    background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.1); border-radius: 10px;
+    padding: 10px 12px; cursor: pointer; transition: .15s;
+  }
+  .hv-node:hover { border-color: var(--accent); background: rgba(255,255,255,.08); transform: translateY(-1px); }
+  .hv-node-top { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: rgba(255,255,255,.55); font-weight: 700; }
+  .hv-node-title { font-size: 13px; font-weight: 700; color: #FFFFFF; margin-top: 4px; }
+  .hv-node-sub { font-size: 11px; color: rgba(255,255,255,.58); margin-top: 2px; }
+  @media (max-width: 1040px) { .hero-banner { grid-template-columns: 1fr; } }
 
   /* KPI Sparklines & Elevation */
   .kpi { transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
@@ -455,11 +533,25 @@
       Workspace <span>/</span> <b id="topbar-title">Overview</b>
     </div>
     <div class="topbar-actions">
-      <button class="btn-ghost" onclick="openSettings()" title="White-Label Agency Settings">⚙ Brand</button>
-      <button class="btn-ghost" onclick="toggleTheme()" id="theme-btn" title="Switch Light/Dark Theme">◐ Dark Mode</button>
-      <a class="btn" href="/api/v3/export?format=csv">Export CSV</a>
-      <button onclick="loadAll()">Sync</button>
-      <button class="btn-primary" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">+ Hunt Leads</button>
+      <div class="tool-group">
+        <button class="tool-btn" onclick="openSettings()" title="White-Label Brand Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Brand</span>
+        </button>
+        <button class="tool-btn" onclick="toggleTheme()" id="theme-btn" title="Switch Theme">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span id="theme-lbl">Dark</span>
+        </button>
+        <a class="tool-btn" href="/api/v3/export?format=csv" title="Export CRM CSV">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>CSV</span>
+        </a>
+        <button class="tool-btn" onclick="loadAll();toast('Workspace synced','good')" title="Sync Workspace">
+          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Sync</span>
+        </button>
+      </div>
+      <button class="btn-glow" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">+ Hunt Leads</button>
     </div>
   </header>
 
@@ -468,14 +560,45 @@
     <section id="view-overview" class="view active">
       <div class="hero-banner">
         <div style="position:relative;z-index:1">
-          <div class="hero-badge"><span class="live-dot" style="margin:0"></span> Autonomous GTM Engine Active</div>
-          <h1 id="hero-greeting">Turn Cold Websites Into Booked Deals Automatically</h1>
-          <p>Hunt real businesses, benchmark local rivals, generate personalized client microsites with live AI receptionists, and close via email or live voice.</p>
+          <div class="hero-badge"><span class="live-dot" style="margin:0"></span> Autonomous Revenue Engine · Live</div>
+          <h1 id="hero-greeting">Turn Cold Websites Into <span>Booked Deals</span> Automatically</h1>
+          <p>Discover local businesses, benchmark rivals, build personalized client microsites with live AI receptionists, and close via Resend email or live voice.</p>
+          <div class="hero-launch">
+            <input id="hero-quick-site" placeholder="Enter any website (e.g. apexsolar.com) or niche to launch…" onkeydown="if(event.key==='Enter') heroQuickLaunch()" />
+            <button class="btn-glow" onclick="heroQuickLaunch()">Launch Agent →</button>
+          </div>
+          <div class="hero-sub-actions">
+            <button class="hero-chip" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">🎯 Auto Lead Hunter</button>
+            <button class="hero-chip" onclick="switchView('caller', document.querySelectorAll('.nav-item')[5])">🎙 Live Voice Demo</button>
+            <button class="hero-chip" onclick="switchView('email', document.querySelectorAll('.nav-item')[4])">✉ Email & Critic Hub</button>
+            <button class="hero-chip" onclick="seedDemoData(this)">✨ Load Sample Data</button>
+          </div>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:1">
-          <button class="btn-primary" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">🚀 Hunt New Leads</button>
-          <button class="hero-btn-ghost" onclick="switchView('caller', document.querySelectorAll('.nav-item')[5])">🎙 Live Voice Demo</button>
-          <button class="hero-btn-ghost" onclick="seedDemoData(this)">✨ Load Sample Data</button>
+
+        <div class="hero-visual">
+          <div class="hv-head"><span>Autonomous GTM Flow</span><span style="color:#34D399">● 4 Agents Online</span></div>
+          <div class="hv-steps">
+            <div class="hv-node" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">
+              <div class="hv-node-top"><span>01 · HUNT</span><span class="mono">SSE</span></div>
+              <div class="hv-node-title">Lead Discovery</div>
+              <div class="hv-node-sub">Niche + City live crawl</div>
+            </div>
+            <div class="hv-node" onclick="switchView('crm', document.querySelectorAll('.nav-item')[2])">
+              <div class="hv-node-top"><span>02 · AUDIT</span><span class="mono">X-RAY</span></div>
+              <div class="hv-node-title">Footprint & Rivals</div>
+              <div class="hv-node-sub">Pixels, reviews & PDF</div>
+            </div>
+            <div class="hv-node" onclick="switchView('email', document.querySelectorAll('.nav-item')[4])">
+              <div class="hv-node-top"><span>03 · WRITE</span><span class="mono">CRITIC</span></div>
+              <div class="hv-node-title">Auto-Refined Email</div>
+              <div class="hv-node-sub">Resend + AI classifier</div>
+            </div>
+            <div class="hv-node" onclick="switchView('caller', document.querySelectorAll('.nav-item')[5])">
+              <div class="hv-node-top"><span>04 · CLOSE</span><span class="mono">VOICE</span></div>
+              <div class="hv-node-title">Live AI Voice Agent</div>
+              <div class="hv-node-sub">2-way neural mic demo</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -911,15 +1034,40 @@ function toggleTheme() {
   const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   root.setAttribute('data-theme', next);
   localStorage.setItem('kova_theme', next);
-  document.getElementById('theme-btn').textContent = next === 'dark' ? '☀ Light Mode' : '◐ Dark Mode';
+  const lbl = document.getElementById('theme-lbl');
+  if (lbl) lbl.textContent = next === 'dark' ? 'Light' : 'Dark';
+  if (next === 'dark') {
+    root.style.removeProperty('--accent');
+  } else if (wsSettings?.brand_color) {
+    root.style.setProperty('--accent', wsSettings.brand_color);
+  }
 }
 (function initTheme(){
   const saved = localStorage.getItem('kova_theme');
   if (saved) {
     document.documentElement.setAttribute('data-theme', saved);
-    document.getElementById('theme-btn').textContent = saved === 'dark' ? '☀ Light Mode' : '◐ Dark Mode';
+    const lbl = document.getElementById('theme-lbl');
+    if (lbl) lbl.textContent = saved === 'dark' ? 'Light' : 'Dark';
   }
 })();
+
+function heroQuickLaunch() {
+  const val = (document.getElementById('hero-quick-site')?.value || '').trim();
+  if (!val) {
+    switchView('discover', document.querySelectorAll('.nav-item')[1]);
+    return;
+  }
+  if (val.includes('.')) {
+    switchView('single', document.querySelectorAll('.nav-item')[3]);
+    document.getElementById('sl-website').value = val;
+    document.getElementById('sl-company').value = val.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0].split('.')[0].toUpperCase();
+    runSingleLead();
+  } else {
+    switchView('discover', document.querySelectorAll('.nav-item')[1]);
+    document.getElementById('disc-niche').value = val;
+    toast(`Loaded "${val}" into Auto Lead Hunter — pick a city & click Hunt!`, 'good');
+  }
+}
 
 /* Command Palette */
 document.addEventListener('keydown', e => {
