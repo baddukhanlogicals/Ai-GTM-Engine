@@ -118,7 +118,7 @@
 <body>
 
 <nav class="nav">
-  <div class="brand"><div class="mark">K</div><span>Kova GTM · Private Client Brief</span></div>
+  <div class="brand"><div class="mark" id="brand-mark">K</div><span id="brand-label">Kova GTM · Private Client Brief</span></div>
   <div style="display:flex;gap:10px;align-items:center">
     <span class="pill pill-accent" id="nav-company-pill">Loading…</span>
     <button class="btn-primary" id="top-book-btn" onclick="bookWalkthrough()">Book 15-Min Walkthrough</button>
@@ -256,6 +256,14 @@ async function init() {
     return;
   }
   leadData = await res.json();
+  const ws = leadData.workspace_settings || {};
+  if (ws.brand_color) {
+    document.documentElement.style.setProperty('--accent', ws.brand_color);
+  }
+  if (ws.agency_name) {
+    document.getElementById('brand-mark').textContent = ws.agency_name.slice(0, 1).toUpperCase();
+    document.getElementById('brand-label').textContent = `${ws.agency_name} · Private Client Brief`;
+  }
   const e = leadData.enrichment || {};
   document.title = `${leadData.company} — Private Growth Audit`;
   document.getElementById('nav-company-pill').textContent = leadData.company + (IS_PREVIEW ? ' · Owner Preview (Not Counted)' : '');
@@ -393,6 +401,10 @@ async function bookWalkthrough() {
   document.getElementById('book-confirm').style.display = 'block';
   document.getElementById('hero-book-btn').textContent = '✓ Walkthrough Requested';
   document.getElementById('top-book-btn').textContent = '✓ Requested';
+  const url = leadData?.workspace_settings?.booking_url;
+  if (url && url.startsWith('http')) {
+    window.open(url, '_blank');
+  }
 }
 
 init();

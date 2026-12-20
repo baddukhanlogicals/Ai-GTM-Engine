@@ -310,6 +310,75 @@
     margin-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;
   }
 
+  /* Overview Hero Banner (High-Craft Visual Anchor) */
+  .hero-banner {
+    position: relative; overflow: hidden; border-radius: 16px;
+    background: linear-gradient(135deg, #161514 0%, #231E1A 55%, #2D1F18 100%);
+    color: #F9F8F6; padding: 26px 28px; margin-bottom: 20px;
+    border: 1px solid rgba(255,255,255,.08);
+    display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;
+  }
+  .hero-banner::before {
+    content: ''; position: absolute; top: -60px; right: -40px; width: 320px; height: 320px;
+    background: radial-gradient(circle, rgba(200,90,43,.42) 0%, rgba(200,90,43,0) 70%);
+    pointer-events: none;
+  }
+  [data-theme="dark"] .hero-banner {
+    background: linear-gradient(135deg, #0D1518 0%, #102022 55%, #0F2922 100%);
+  }
+  [data-theme="dark"] .hero-banner::before {
+    background: radial-gradient(circle, rgba(52,211,153,.32) 0%, rgba(52,211,153,0) 70%);
+  }
+  .hero-banner h1 { font-size: 24px; font-weight: 800; color: #FFFFFF; margin-top: 6px; }
+  .hero-banner p { font-size: 13.5px; color: rgba(248,250,252,.72); margin-top: 5px; max-width: 580px; }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px;
+    background: rgba(255,255,255,.1); color: #FDE68A; border: 1px solid rgba(255,255,255,.14);
+  }
+  .hero-btn-ghost {
+    background: rgba(255,255,255,.09); color: #FFFFFF; border: 1px solid rgba(255,255,255,.18);
+  }
+  .hero-btn-ghost:hover { background: rgba(255,255,255,.18); color: #FFFFFF; border-color: rgba(255,255,255,.35); }
+
+  /* KPI Sparklines & Elevation */
+  .kpi { transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+  .kpi:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: 0 8px 24px rgba(20,18,15,.06); }
+  .kpi-mid { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 10px; }
+  .spark { width: 78px; height: 28px; overflow: visible; }
+  .spark path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Drag-and-Drop Kanban Highlight */
+  .k-col.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+  .k-card[draggable="true"] { cursor: grab; }
+  .k-card.dragging { opacity: .45; }
+
+  /* Toast Notifications */
+  .toast-stack { position: fixed; right: 22px; bottom: 22px; z-index: 120; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: var(--ink); color: var(--surface); padding: 11px 16px; border-radius: 10px;
+    font-size: 13px; font-weight: 500; box-shadow: 0 12px 30px rgba(0,0,0,.22);
+    display: flex; align-items: center; gap: 8px; animation: fade .18s ease;
+    border-left: 3px solid var(--accent);
+  }
+  .toast-good { border-left-color: #10B981; }
+  .toast-err { border-left-color: #F43F5E; }
+
+  /* Settings Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(15,14,12,.5); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 95; }
+  .modal-card { width: min(480px, 94vw); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,.24); }
+  .swatch-row { display: flex; gap: 8px; margin-top: 6px; }
+  .swatch { width: 28px; height: 28px; border-radius: 999px; cursor: pointer; border: 2px solid transparent; transition: .12s; }
+  .swatch:hover { transform: scale(1.12); }
+
+  /* Mobile Hamburger */
+  .mob-menu-btn { display: none; }
+  @media (max-width: 960px) {
+    .mob-menu-btn { display: inline-flex; }
+    aside { position: fixed; left: -260px; top: 0; z-index: 75; transition: left .2s ease; box-shadow: 10px 0 30px rgba(0,0,0,.2); }
+    aside.open { left: 0; }
+  }
+
   .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
   @media (max-width: 1180px) {
     .kpi-row { grid-template-columns: repeat(2, 1fr); }
@@ -322,9 +391,9 @@
 <aside>
   <div class="brand">
     <div class="brand-left">
-      <div class="brand-mark">K</div>
+      <div class="brand-mark" id="sb-brand-mark">K</div>
       <div>
-        <div class="brand-name">Kova GTM</div>
+        <div class="brand-name" id="sb-brand-name">Kova GTM</div>
         <div class="brand-tag">Revenue Intelligence</div>
       </div>
     </div>
@@ -381,8 +450,12 @@
 
 <main>
   <header class="topbar">
-    <div class="crumb">Workspace <span>/</span> <b id="topbar-title">Overview</b></div>
+    <div class="crumb">
+      <button class="mob-menu-btn" onclick="document.querySelector('aside').classList.toggle('open')">☰</button>
+      Workspace <span>/</span> <b id="topbar-title">Overview</b>
+    </div>
     <div class="topbar-actions">
+      <button class="btn-ghost" onclick="openSettings()" title="White-Label Agency Settings">⚙ Brand</button>
       <button class="btn-ghost" onclick="toggleTheme()" id="theme-btn" title="Switch Light/Dark Theme">◐ Dark Mode</button>
       <a class="btn" href="/api/v3/export?format=csv">Export CSV</a>
       <button onclick="loadAll()">Sync</button>
@@ -393,37 +466,51 @@
   <div class="content">
     <!-- 1. OVERVIEW -->
     <section id="view-overview" class="view active">
-      <div class="page-header">
-        <div>
-          <h1>Revenue Pipeline Overview</h1>
-          <p>Autonomous lead discovery, digital footprint intelligence, AI calling, and personalized outreach.</p>
+      <div class="hero-banner">
+        <div style="position:relative;z-index:1">
+          <div class="hero-badge"><span class="live-dot" style="margin:0"></span> Autonomous GTM Engine Active</div>
+          <h1 id="hero-greeting">Turn Cold Websites Into Booked Deals Automatically</h1>
+          <p>Hunt real businesses, benchmark local rivals, generate personalized client microsites with live AI receptionists, and close via email or live voice.</p>
         </div>
-        <div style="display:flex;gap:8px">
-          <button onclick="switchView('single', document.querySelectorAll('.nav-item')[3])">Test Single Lead</button>
-          <button class="btn-primary" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">Launch Auto-Hunter</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:1">
+          <button class="btn-primary" onclick="switchView('discover', document.querySelectorAll('.nav-item')[1])">🚀 Hunt New Leads</button>
+          <button class="hero-btn-ghost" onclick="switchView('caller', document.querySelectorAll('.nav-item')[5])">🎙 Live Voice Demo</button>
+          <button class="hero-btn-ghost" onclick="seedDemoData(this)">✨ Load Sample Data</button>
         </div>
       </div>
 
       <div class="kpi-row">
         <div class="kpi">
           <div class="kpi-top"><span>Total Accounts</span><span class="delta" id="k-hot-pill">0 HOT</span></div>
-          <div class="kpi-val mono" id="k-total">0</div>
+          <div class="kpi-mid">
+            <div class="kpi-val mono" id="k-total">0</div>
+            <svg class="spark" viewBox="0 0 80 28"><path d="M2 24 L18 19 L34 21 L50 11 L66 13 L78 4"/></svg>
+          </div>
           <div class="kpi-foot">Deduplicated in SQLite CRM</div>
         </div>
         <div class="kpi">
           <div class="kpi-top"><span>Avg Opportunity Score</span></div>
-          <div class="kpi-val mono" id="k-score">0</div>
+          <div class="kpi-mid">
+            <div class="kpi-val mono" id="k-score">0</div>
+            <svg class="spark" viewBox="0 0 80 28"><path d="M2 20 L16 18 L32 14 L48 15 L64 8 L78 5"/></svg>
+          </div>
           <div class="kpi-foot">Out of 100 conversion index</div>
         </div>
         <div class="kpi">
           <div class="kpi-top"><span>AI Cold Calls</span><span class="delta" id="k-booked-pill">0 Booked</span></div>
-          <div class="kpi-val mono" id="k-calls">0</div>
+          <div class="kpi-mid">
+            <div class="kpi-val mono" id="k-calls">0</div>
+            <svg class="spark" viewBox="0 0 80 28"><path d="M2 25 L20 22 L38 16 L54 18 L68 9 L78 6"/></svg>
+          </div>
           <div class="kpi-foot">Voice agent + transcripts logged</div>
         </div>
         <div class="kpi">
           <div class="kpi-top"><span>Outreach Touches</span><span class="delta" id="k-reply-pill">0% reply</span></div>
-          <div class="kpi-val mono" id="k-seq">0</div>
-          <div class="kpi-foot">A/B variants + LinkedIn DMs</div>
+          <div class="kpi-mid">
+            <div class="kpi-val mono" id="k-seq">0</div>
+            <svg class="spark" viewBox="0 0 80 28"><path d="M2 22 L18 16 L36 18 L52 10 L66 7 L78 3"/></svg>
+          </div>
+          <div class="kpi-foot">Writer → Critic A/B sequences</div>
         </div>
       </div>
 
@@ -735,7 +822,8 @@
         <h2 id="d-company" style="font-size:20px">Company</h2>
         <div id="d-sub" style="font-size:12.5px;color:var(--muted);margin-top:4px"></div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn-primary" id="d-autopilot-btn" onclick="runFullAutopilot()" title="Runs Audit + PDF + X-Ray + Writer→Critic Sequence + 720p Pitch Video in 1 click">⚡ Full Auto-Pilot</button>
         <select id="d-stage" onchange="moveStage(this.value)" style="width:auto">
           <option>NEW</option><option>AUDITED</option><option>OUTREACH</option><option>REPLIED</option><option>BOOKED</option><option>WON</option><option>LOST</option>
         </select>
@@ -759,6 +847,35 @@
     <div id="tab-media" style="display:none"></div>
   </div>
 </div>
+
+<!-- WHITE-LABEL SETTINGS MODAL -->
+<div class="modal-bg" id="settings-bg" onclick="if(event.target===this) closeSettings()">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div><h2 style="font-size:18px">Agency White-Label Settings</h2><div style="font-size:12px;color:var(--muted)">Applies live to your dashboard and all client microsites</div></div>
+      <button onclick="closeSettings()">✕</button>
+    </div>
+    <div class="field" style="margin-bottom:12px"><label>Agency / Product Name</label><input id="set-agency" placeholder="e.g. Apex Growth Labs" /></div>
+    <div class="field" style="margin-bottom:12px">
+      <label>Brand Accent Color</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="set-color" value="#C85A2B" style="width:120px" class="mono" />
+        <div class="swatch-row" style="margin:0">
+          <div class="swatch" style="background:#C85A2B" onclick="pickSwatch('#C85A2B')"></div>
+          <div class="swatch" style="background:#1A6B49" onclick="pickSwatch('#1A6B49')"></div>
+          <div class="swatch" style="background:#2563EB" onclick="pickSwatch('#2563EB')"></div>
+          <div class="swatch" style="background:#7C3AED" onclick="pickSwatch('#7C3AED')"></div>
+          <div class="swatch" style="background:#E11D48" onclick="pickSwatch('#E11D48')"></div>
+        </div>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:16px"><label>Calendly / Cal.com Booking URL (optional)</label><input id="set-booking" placeholder="https://calendly.com/your-agency/15min" /></div>
+    <button class="btn-primary" style="width:100%;justify-content:center;padding:10px" onclick="saveSettings()">Save White-Label Branding</button>
+  </div>
+</div>
+
+<!-- TOAST STACK -->
+<div class="toast-stack" id="toast-stack"></div>
 
 <!-- COMMAND PALETTE (Ctrl+K) -->
 <div class="cmd-bg" id="cmd-bg" onclick="if(event.target===this) closeCmd()">
@@ -843,22 +960,103 @@ function switchView(name, el) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   if (el) el.classList.add('active');
   document.getElementById('topbar-title').textContent = VIEW_TITLES[name] || name;
+  document.querySelector('aside')?.classList.remove('open');
+}
+
+function toast(msg, type = 'info') {
+  const stack = document.getElementById('toast-stack');
+  if (!stack) return;
+  const el = document.createElement('div');
+  el.className = 'toast' + (type === 'good' ? ' toast-good' : type === 'err' ? ' toast-err' : '');
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = '.25s'; setTimeout(() => el.remove(), 260); }, 3200);
+}
+
+let wsSettings = { agency_name: 'Kova GTM', brand_color: '#C85A2B', booking_url: '' };
+function applyBranding(ws) {
+  if (!ws) return;
+  wsSettings = ws;
+  if (ws.agency_name) {
+    document.title = `${ws.agency_name} — Autonomous Revenue Intelligence`;
+    const nm = document.getElementById('sb-brand-name');
+    const mk = document.getElementById('sb-brand-mark');
+    if (nm) nm.textContent = ws.agency_name;
+    if (mk) mk.textContent = ws.agency_name.slice(0, 1).toUpperCase();
+  }
+  if (ws.brand_color && document.documentElement.getAttribute('data-theme') !== 'dark') {
+    document.documentElement.style.setProperty('--accent', ws.brand_color);
+  }
+}
+function openSettings() {
+  document.getElementById('set-agency').value = wsSettings.agency_name || 'Kova GTM';
+  document.getElementById('set-color').value = wsSettings.brand_color || '#C85A2B';
+  document.getElementById('set-booking').value = wsSettings.booking_url || '';
+  document.getElementById('settings-bg').style.display = 'flex';
+}
+function closeSettings() { document.getElementById('settings-bg').style.display = 'none'; }
+function pickSwatch(hex) { document.getElementById('set-color').value = hex; }
+async function saveSettings() {
+  const payload = {
+    agency_name: document.getElementById('set-agency').value.trim(),
+    brand_color: document.getElementById('set-color').value.trim(),
+    booking_url: document.getElementById('set-booking').value.trim()
+  };
+  const res = await fetch('/api/v3/settings', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const ws = await res.json();
+  applyBranding(ws);
+  closeSettings();
+  toast('✓ White-label branding saved & applied!', 'good');
+}
+
+async function seedDemoData(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Seeding demo accounts…'; }
+  try {
+    const res = await fetch('/api/v3/seed-demo', { method: 'POST' });
+    const d = await res.json();
+    toast(`✓ Loaded ${d.seeded} sample accounts with audits & microsites!`, 'good');
+    loadAll();
+  } catch (e) {
+    toast('Failed to seed sample data', 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✨ Load Sample Data'; }
+  }
+}
+
+async function runFullAutopilot() {
+  if (!currentLead) return;
+  const btn = document.getElementById('d-autopilot-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⚡ Running Full Auto-Pilot…'; }
+  toast(`Running Full Auto-Pilot for ${currentLead.company}…`);
+  try {
+    const res = await fetch(`/api/v3/leads/${currentLead.id}/autopilot`, { method: 'POST' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    await openLead(currentLead.id);
+    loadAll();
+    toast(`✓ Full Auto-Pilot complete for ${currentLead.company}!`, 'good');
+  } catch (e) {
+    toast('Auto-Pilot error: ' + e.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⚡ Full Auto-Pilot'; }
+  }
 }
 
 async function loadAll() {
   try {
-    const [aRes, lRes, cRes, mRes, tRes] = await Promise.all([
+    const [aRes, lRes, cRes, mRes, tRes, sRes] = await Promise.all([
       fetch('/api/v3/analytics'),
       fetch('/api/v3/leads'),
       fetch('/api/v3/calls'),
       fetch('/api/v3/mailer/status'),
-      fetch('/api/v3/telemetry')
+      fetch('/api/v3/telemetry'),
+      fetch('/api/v3/settings')
     ]);
     const a = await aRes.json();
     const l = await lRes.json();
     const c = await cRes.json();
     mailerStatus = await mRes.json();
     const tel = await tRes.json();
+    applyBranding(await sRes.json());
     renderTelemetry(tel);
     allLeads = l.leads || [];
     allCalls = c.calls || [];
@@ -991,10 +1189,25 @@ function renderCRM() {
     const items = list.filter(x => x.stage === st);
     const col = document.createElement('div');
     col.className = 'k-col';
+    col.dataset.stage = st;
+    col.ondragover = (ev) => { ev.preventDefault(); col.classList.add('drag-over'); };
+    col.ondragleave = () => col.classList.remove('drag-over');
+    col.ondrop = async (ev) => {
+      ev.preventDefault();
+      col.classList.remove('drag-over');
+      const lid = ev.dataTransfer.getData('text/plain');
+      if (!lid) return;
+      await fetch(`/api/v3/leads/${lid}/stage`, { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ stage: st }) });
+      toast(`✓ Moved account #${lid} → ${st}`, 'good');
+      loadAll();
+    };
     col.innerHTML = `<div class="k-head"><span>${st}</span><span class="mono">${items.length}</span></div>`;
     for (const lead of items) {
       const card = document.createElement('div');
       card.className = 'k-card';
+      card.draggable = true;
+      card.ondragstart = (ev) => { ev.dataTransfer.setData('text/plain', String(lead.id)); card.classList.add('dragging'); };
+      card.ondragend = () => card.classList.remove('dragging');
       card.onclick = () => openLead(lead.id);
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">

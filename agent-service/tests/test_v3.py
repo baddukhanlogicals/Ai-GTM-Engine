@@ -223,3 +223,21 @@ def test_telemetry_and_writer_critic_refiner_loop(client, monkeypatch):
     assert report["initial_score"] == 6.5
     assert report["final_score"] == 8.9
     assert report["revised"] is True
+
+
+def test_white_label_settings_and_seed_demo(client):
+    up = client.put("/api/v3/settings", json={
+        "agency_name": "Nova Growth AI",
+        "brand_color": "#2563EB",
+        "booking_url": "https://cal.com/novagrowth/15min",
+    })
+    assert up.status_code == 200
+    assert up.json()["agency_name"] == "Nova Growth AI"
+    assert up.json()["brand_color"] == "#2563EB"
+
+    seed = client.post("/api/v3/seed-demo")
+    assert seed.status_code == 200
+    assert seed.json()["seeded"] == 3
+    slug = seed.json()["leads"][0]["microsite_slug"]
+    ms = client.get(f"/api/v3/microsite/{slug}?preview=1").json()
+    assert ms["workspace_settings"]["agency_name"] == "Nova Growth AI"

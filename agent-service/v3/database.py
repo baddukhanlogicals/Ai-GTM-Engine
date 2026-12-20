@@ -89,6 +89,15 @@ def init_db() -> None:
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL
             );
+
+            CREATE TABLE IF NOT EXISTS workspace_settings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                agency_name TEXT DEFAULT 'Kova GTM',
+                brand_color TEXT DEFAULT '#C85A2B',
+                booking_url TEXT DEFAULT '',
+                default_service TEXT DEFAULT 'Full-Stack Tech & AI Services (Web, Mobile, AI, SEO, Cloud)',
+                updated_at TEXT NOT NULL
+            );
             """
         )
         # Safe migrations for existing gtm_v3.db
@@ -393,6 +402,34 @@ def cancel_pending_sequences(lead_id: int) -> int:
             (_now(), lead_id),
         )
         return cur.rowcount
+
+
+def get_workspace_settings() -> Dict[str, Any]:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM workspace_settings WHERE id = 1").fetchone()
+        if row:
+            return dict(row)
+        now = _now()
+        conn.execute(
+            "INSERT OR IGNORE INTO workspace_settings (id, agency_name, brand_color, booking_url, default_service, updated_at) VALUES (1, 'Kova GTM', '#C85A2B', '', 'Full-Stack Tech & AI Services (Web, Mobile, AI, SEO, Cloud)', ?)",
+            (now,),
+        )
+        row = conn.execute("SELECT * FROM workspace_settings WHERE id = 1").fetchone()
+        return dict(row)
+
+
+def update_workspace_settings(updates: Dict[str, Any]) -> Dict[str, Any]:
+    cur = get_workspace_settings()
+    agency = (updates.get("agency_name") or cur["agency_name"]).strip()[:50] or "Kova GTM"
+    color = (updates.get("brand_color") or cur["brand_color"]).strip()[:16] or "#C85A2B"
+    booking = (updates.get("booking_url") if updates.get("booking_url") is not None else cur["booking_url"]).strip()[:240]
+    service = (updates.get("default_service") or cur["default_service"]).strip()[:120]
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE workspace_settings SET agency_name=?, brand_color=?, booking_url=?, default_service=?, updated_at=? WHERE id = 1",
+            (agency, color, booking, service, _now()),
+        )
+    return get_workspace_settings()
 
 
 def get_analytics() -> Dict[str, Any]:

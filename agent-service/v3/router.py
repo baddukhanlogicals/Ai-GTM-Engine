@@ -85,6 +85,13 @@ class ClassifyReplyIn(BaseModel):
     reply_text: str
 
 
+class WorkspaceSettingsIn(BaseModel):
+    agency_name: Optional[str] = None
+    brand_color: Optional[str] = None
+    booking_url: Optional[str] = None
+    default_service: Optional[str] = None
+
+
 class ObjectionIn(BaseModel):
     prospect_reply: str
 
@@ -202,6 +209,171 @@ async def api_analytics():
 @router.get("/telemetry")
 async def api_telemetry(limit: int = Query(30, ge=1, le=100)):
     return get_telemetry_summary(limit=limit)
+
+
+@router.get("/settings")
+async def api_get_settings():
+    return db.get_workspace_settings()
+
+
+@router.put("/settings")
+async def api_update_settings(payload: WorkspaceSettingsIn):
+    return db.update_workspace_settings(payload.model_dump(exclude_none=True))
+
+
+@router.post("/seed-demo")
+async def api_seed_demo():
+    """Populate 3 realistic demo accounts (ideal for fresh Render deploys & recruiter walkthroughs)."""
+    samples = [
+        {
+            "company": "Lumina Dental Studio",
+            "domain": "luminadental.example",
+            "website": "https://luminadental.example",
+            "contact_name": "Dr. Sarah Jenkins",
+            "email": "sarah@luminadental.example",
+            "phone": "+1 (512) 555-0182",
+            "niche": "Dental Clinic",
+            "location": "Austin, TX",
+            "score": 91,
+            "tier": "HOT",
+            "stage": "OUTREACH",
+            "revenue_leak": "$6,000 - $15,000 / mo",
+            "enrichment": {
+                "ttfb_ms": 1840, "ssl": True, "has_chat_widget": False, "has_booking_link": False, "has_whatsapp": False,
+                "tech_stack": ["WordPress"], "ad_pixels": ["Meta Pixel", "Google Ads"],
+                "socials": {"instagram": "https://instagram.com", "facebook": "https://facebook.com"},
+                "missing_socials": ["linkedin", "youtube", "tiktok", "x"],
+                "reviews_found": [{"title": "Lumina Dental - Google Reviews (4.8★)", "url": "https://google.com", "snippet": "Great cosmetic dentistry, sometimes hard to reach after 5pm."}],
+                "ai_summary": "Running paid Meta & Google Ads without 24/7 AI chat or online booking — prime high-intent conversion opportunity.",
+                "pitch_hook": "You're paying for Meta & Google Ads clicks that land on a site with no after-hours booking.",
+                "gaps": ["No 24/7 AI Chat / Lead Capture widget detected", "No instant self-serve booking calendar on homepage"],
+                "buying_triggers": [{"badge": "AD-SPEND BLEEDER", "severity": "CRITICAL", "title": "Paying for Ads Without Automated Lead Capture", "detail": "Meta Pixel & Google Ads active, but missing 24/7 chat & online booking."}],
+                "competitors": [
+                    {"company": "Austin Modern Smiles", "domain": "austinmodernsmiles.example", "has_chat": True, "has_booking": True, "ad_pixels": ["Meta Pixel"], "social_count": 4, "ttfb_ms": 420},
+                    {"company": "Barton Creek Dental", "domain": "bartoncreekdental.example", "has_chat": True, "has_booking": False, "ad_pixels": ["Google Ads"], "social_count": 3, "ttfb_ms": 610},
+                ],
+                "fomo_summary": "2 of 2 nearby Dental Clinic competitors already capture leads with live/AI chat.",
+                "site_context": "Lumina Dental Studio in Austin TX offers teeth whitening, Invisalign, dental implants, and emergency dental care. Open Mon-Fri 8am-5pm.",
+            },
+        },
+        {
+            "company": "Helios Solar Group",
+            "domain": "heliossolar.example",
+            "website": "https://heliossolar.example",
+            "contact_name": "Marcus Vance",
+            "email": "marcus@heliossolar.example",
+            "phone": "+1 (480) 555-0147",
+            "niche": "Solar Installers",
+            "location": "Phoenix, AZ",
+            "score": 84,
+            "tier": "HOT",
+            "stage": "AUDITED",
+            "revenue_leak": "$6,000 - $15,000 / mo",
+            "enrichment": {
+                "ttfb_ms": 920, "ssl": True, "has_chat_widget": False, "has_booking_link": True, "has_whatsapp": False,
+                "tech_stack": ["Webflow", "HubSpot"], "ad_pixels": ["Google Ads", "Google Analytics 4"],
+                "socials": {"linkedin": "https://linkedin.com", "instagram": "https://instagram.com", "youtube": "https://youtube.com"},
+                "missing_socials": ["facebook", "tiktok", "x"],
+                "reviews_found": [{"title": "Helios Solar - Trustpilot Reviews", "url": "https://trustpilot.com", "snippet": "Fast installation team, responsive quotes."}],
+                "ai_summary": "Strong Webflow + HubSpot foundation with Google Ads, but missing instant AI qualification and WhatsApp speed-to-lead.",
+                "gaps": ["No 24/7 AI Chat / Lead Capture widget detected", "No instant WhatsApp / SMS lead-response trigger"],
+                "buying_triggers": [{"badge": "HIRING SIGNAL", "severity": "HIGH", "title": "Scaling Outbound Sales Team", "detail": "Active sales & SDR hiring signals indicate budget for AI automation."}],
+                "site_context": "Helios Solar Group installs residential & commercial solar panels and battery storage across Phoenix, AZ with $0-down financing.",
+            },
+        },
+        {
+            "company": "Velvet Glow MedSpa",
+            "domain": "velvetglow.example",
+            "website": "https://velvetglow.example",
+            "contact_name": "Elena Rostova",
+            "email": "elena@velvetglow.example",
+            "phone": "+1 (305) 555-0194",
+            "niche": "Med Spa",
+            "location": "Miami, FL",
+            "score": 76,
+            "tier": "WARM",
+            "stage": "REPLIED",
+            "revenue_leak": "$3,000 - $7,500 / mo",
+            "enrichment": {
+                "ttfb_ms": 1150, "ssl": True, "has_chat_widget": False, "has_booking_link": False, "has_whatsapp": True,
+                "tech_stack": ["Shopify"], "ad_pixels": ["Meta Pixel", "TikTok Pixel"],
+                "socials": {"instagram": "https://instagram.com", "tiktok": "https://tiktok.com"},
+                "missing_socials": ["linkedin", "facebook", "youtube", "x"],
+                "reviews_found": [],
+                "ai_summary": "Heavy Instagram/TikTok ad spend with WhatsApp, ready for automated AI appointment booking and database reactivation.",
+                "gaps": ["No instant self-serve booking calendar on homepage", "No 24/7 AI Chat / Lead Capture widget detected"],
+                "buying_triggers": [{"badge": "AD-SPEND BLEEDER", "severity": "CRITICAL", "title": "Meta & TikTok Ads Without Instant Booking", "detail": "High-intent social ad clicks cannot self-book treatments."}],
+                "site_context": "Velvet Glow MedSpa in Miami offers HydraFacials, laser hair removal, Botox, and skin rejuvenation packages.",
+            },
+        },
+    ]
+    created = []
+    for item in samples:
+        existing = db.find_lead_by_domain(item["domain"])
+        if existing:
+            db.ensure_microsite_slug(existing["id"])
+            created.append(existing)
+            continue
+        lead = db.create_lead(item)
+        slug = db.ensure_microsite_slug(lead["id"])
+        pdf_url = generate_audit_pdf(lead, item["enrichment"])
+        lead = db.update_lead(lead["id"], {"pdf_path": pdf_url, "microsite_slug": slug})
+        created.append(lead)
+    return {"seeded": len(created), "leads": created}
+
+
+@router.post("/leads/{lead_id}/autopilot")
+async def api_lead_autopilot(lead_id: int):
+    """One-click Full Auto-Pilot: Deep Audit + PDF + Competitor X-Ray + Writer->Critic Sequence + 720p Pitch Video."""
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    enr = await deep_enrich_website(
+        lead.get("website", ""),
+        lead.get("company", ""),
+        niche=lead.get("niche", ""),
+        location=lead.get("location", ""),
+    )
+    xray = await run_competitor_xray(lead, enr)
+    enr["competitors"] = xray["competitors"]
+    enr["fomo_summary"] = xray["fomo_summary"]
+    enr["buying_triggers"] = xray["buying_triggers"]
+    if xray.get("site_context"):
+        enr["site_context"] = xray["site_context"]
+
+    pdf_url = generate_audit_pdf(lead, enr)
+    slug = db.ensure_microsite_slug(lead_id)
+
+    seq_out = await generate_multistep_sequence_with_critic(lead, enr)
+    db.save_sequences(lead_id, seq_out["sequences"])
+    enr["critic_report"] = seq_out["critic_report"]
+
+    updates: Dict[str, Any] = {
+        "domain": enr.get("domain") or lead.get("domain", ""),
+        "score": enr.get("opportunity_score", 50),
+        "tier": enr.get("tier", "WARM"),
+        "revenue_leak": enr.get("revenue_leak", ""),
+        "enrichment": enr,
+        "pdf_path": pdf_url,
+        "microsite_slug": slug,
+        "stage": "OUTREACH" if lead.get("stage") in ("NEW", "AUDITED") else lead.get("stage"),
+    }
+    if not lead.get("email") and enr.get("emails_found"):
+        updates["email"] = enr["emails_found"][0]
+    if not lead.get("phone") and enr.get("phones_found"):
+        updates["phone"] = enr["phones_found"][0]
+
+    try:
+        pitch = await generate_personalized_pitch(lead, enr)
+        updates["audio_path"] = pitch["audio_url"]
+        updates["video_path"] = pitch["video_url"]
+    except Exception:
+        pass
+
+    final_lead = db.update_lead(lead_id, updates)
+    db.log_event(lead_id, "AUTOPILOT_COMPLETE", f"Audit ({updates['score']}/100) + X-Ray + Critic ({seq_out['critic_report']['final_score']}/10) + Pitch ready")
+    return final_lead
 
 
 @router.get("/leads")
@@ -775,6 +947,7 @@ async def api_get_microsite(slug: str, preview: bool = Query(False)):
             except Exception:
                 pass
     lead["is_preview"] = preview
+    lead["workspace_settings"] = db.get_workspace_settings()
     return lead
 
 
