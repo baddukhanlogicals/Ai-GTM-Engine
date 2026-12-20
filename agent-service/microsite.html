@@ -112,7 +112,18 @@
   .chat-input-row input:focus { border-color: var(--accent); }
 
   video { width: 100%; border-radius: 12px; border: 1px solid var(--border); }
+  #xray-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   @media (max-width: 860px) { .hero, .grid-2 { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) {
+    .nav { padding: 12px 14px; }
+    .nav .pill { display: none; }
+    .wrap { padding: 18px 14px 48px; }
+    .hero { padding: 22px 18px; }
+    .hero h1 { font-size: 24px; }
+    .section { padding: 18px 16px; }
+    .score-grid { grid-template-columns: 1fr; }
+    .roi-num { font-size: 30px; }
+  }
 </style>
 </head>
 <body>

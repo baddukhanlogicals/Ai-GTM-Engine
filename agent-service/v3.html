@@ -244,7 +244,7 @@
   }
 
   /* Tables (Clay / Attio style) */
-  .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th {
     text-align: left; font-size: 11px; font-weight: 600; color: var(--muted);
@@ -499,10 +499,22 @@
     aside.open { left: 0; }
   }
 
-  .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
   @media (max-width: 1180px) {
     .kpi-row { grid-template-columns: repeat(2, 1fr); }
-    .bento, .form-grid, .kanban { grid-template-columns: 1fr; }
+    .bento, .form-grid, .kanban { grid-template-columns: 1fr !important; }
+  }
+  @media (max-width: 640px) {
+    .topbar { padding: 0 14px; height: 56px; }
+    .tool-btn span { display: none; }
+    .btn-glow { padding: 7px 11px; font-size: 12px; }
+    .content { padding: 14px 12px 32px; }
+    .kpi-row { grid-template-columns: 1fr; }
+    .hero-banner { padding: 20px 16px; border-radius: 14px; }
+    .hero-banner h1 { font-size: 21px; }
+    .hv-steps { grid-template-columns: 1fr; }
+    .drawer { width: 100vw; padding: 18px 14px; }
+    .page-header h1 { font-size: 19px; }
   }
 </style>
 </head>
