@@ -724,15 +724,163 @@
       </div>
 
       <div class="card">
-        <div class="form-grid">
-          <div class="field"><label>Target Niche</label><input id="disc-niche" value="Dental Clinics" placeholder="e.g. Solar Installers, Med Spas, Law Firms" /></div>
-          <div class="field"><label>City / Region</label><input id="disc-location" value="Austin, TX" placeholder="e.g. Austin TX, Dubai, London UK" /></div>
-          <div class="field"><label>Batch Size</label><select id="disc-limit"><option value="3">3 Leads (Fast)</option><option value="6" selected>6 Leads (Balanced)</option><option value="10">10 Leads (Pro)</option><option value="15">15 Leads (Scale)</option></select></div>
-          <div class="field"><label>&nbsp;</label><button class="btn-primary" style="width:100%;justify-content:center;padding:9px" onclick="runAutoDiscover()">Hunt & Enrich Leads</button></div>
+        <div class="form-grid" style="grid-template-columns: 1.25fr 1.25fr 0.9fr auto">
+          <div class="field">
+            <label>Target Niche</label>
+            <select id="disc-niche-sel" onchange="onNichePreset(this.value)">
+              <optgroup label="Healthcare & Aesthetics">
+                <option value="Dental Clinics" selected>Dental Clinics</option>
+                <option value="Med Spas">Med Spas & Aesthetics</option>
+                <option value="Plastic Surgery Clinics">Plastic Surgery Clinics</option>
+                <option value="Chiropractors">Chiropractors</option>
+                <option value="Dermatology Clinics">Dermatology Clinics</option>
+                <option value="Physiotherapy Clinics">Physiotherapy & Rehab</option>
+                <option value="Veterinary Clinics">Veterinary Clinics</option>
+                <option value="Optometry Clinics">Optometry & Eye Care</option>
+                <option value="Mental Health Clinics">Mental Health & Therapy</option>
+              </optgroup>
+              <optgroup label="Home Services & Trades">
+                <option value="Solar Installers">Solar Installers</option>
+                <option value="Roofing Companies">Roofing Companies</option>
+                <option value="HVAC Contractors">HVAC Contractors</option>
+                <option value="Plumbing Companies">Plumbing Companies</option>
+                <option value="Kitchen Remodeling">Kitchen & Bath Remodeling</option>
+                <option value="Landscaping Companies">Landscaping & Pools</option>
+                <option value="Electrical Contractors">Electrical Contractors</option>
+                <option value="Pest Control Companies">Pest Control</option>
+                <option value="Interior Design Firms">Interior Design Firms</option>
+              </optgroup>
+              <optgroup label="Legal, Finance & Real Estate">
+                <option value="Personal Injury Law Firms">Personal Injury Law Firms</option>
+                <option value="Immigration Law Firms">Immigration Law Firms</option>
+                <option value="Real Estate Agencies">Real Estate Agencies</option>
+                <option value="Mortgage Brokers">Mortgage Brokers</option>
+                <option value="Accounting & CPA Firms">Accounting & CPA Firms</option>
+                <option value="Insurance Agencies">Insurance Agencies</option>
+                <option value="Wealth Management Firms">Wealth Management</option>
+                <option value="Property Management Companies">Property Management</option>
+              </optgroup>
+              <optgroup label="B2B, Tech & Agencies">
+                <option value="Digital Marketing Agencies">Digital Marketing Agencies</option>
+                <option value="B2B SaaS Startups">B2B SaaS Startups</option>
+                <option value="IT Managed Service Providers">IT / MSP Companies</option>
+                <option value="Cybersecurity Firms">Cybersecurity Firms</option>
+                <option value="Recruiting & Staffing Agencies">Recruiting & Staffing</option>
+                <option value="Logistics & Freight Companies">Logistics & Freight</option>
+                <option value="E-commerce Brands">E-commerce Brands</option>
+                <option value="Manufacturing Companies">Manufacturing Companies</option>
+              </optgroup>
+              <optgroup label="Fitness, Auto & Hospitality">
+                <option value="Gyms & Fitness Studios">Gyms & Fitness Studios</option>
+                <option value="Car Dealerships">Car Dealerships</option>
+                <option value="Auto Detailing Shops">Auto Detailing & Collision</option>
+                <option value="Boutique Hotels">Boutique Hotels</option>
+                <option value="Restaurants & Catering">Restaurants & Catering</option>
+                <option value="Wedding Planners">Wedding & Event Planners</option>
+              </optgroup>
+              <option value="__custom__">✎ Custom niche…</option>
+            </select>
+            <input id="disc-niche" value="Dental Clinics" placeholder="Type custom niche…" style="display:none;margin-top:6px" />
+          </div>
+
+          <div class="field">
+            <label>City / Region</label>
+            <select id="disc-location-sel" onchange="onLocationPreset(this.value)">
+              <optgroup label="United States">
+                <option value="Austin, TX" selected>Austin, TX</option>
+                <option value="New York, NY">New York, NY</option>
+                <option value="Los Angeles, CA">Los Angeles, CA</option>
+                <option value="Miami, FL">Miami, FL</option>
+                <option value="Dallas, TX">Dallas, TX</option>
+                <option value="Houston, TX">Houston, TX</option>
+                <option value="Chicago, IL">Chicago, IL</option>
+                <option value="Phoenix, AZ">Phoenix, AZ</option>
+                <option value="San Francisco, CA">San Francisco, CA</option>
+                <option value="San Diego, CA">San Diego, CA</option>
+                <option value="Seattle, WA">Seattle, WA</option>
+                <option value="Denver, CO">Denver, CO</option>
+                <option value="Atlanta, GA">Atlanta, GA</option>
+                <option value="Boston, MA">Boston, MA</option>
+                <option value="Las Vegas, NV">Las Vegas, NV</option>
+                <option value="Orlando, FL">Orlando, FL</option>
+                <option value="Charlotte, NC">Charlotte, NC</option>
+                <option value="Nashville, TN">Nashville, TN</option>
+              </optgroup>
+              <optgroup label="United Kingdom">
+                <option value="London, UK">London, UK</option>
+                <option value="Manchester, UK">Manchester, UK</option>
+                <option value="Birmingham, UK">Birmingham, UK</option>
+                <option value="Leeds, UK">Leeds, UK</option>
+                <option value="Glasgow, UK">Glasgow, UK</option>
+                <option value="Bristol, UK">Bristol, UK</option>
+                <option value="Edinburgh, UK">Edinburgh, UK</option>
+              </optgroup>
+              <optgroup label="UAE & Middle East">
+                <option value="Dubai, UAE">Dubai, UAE</option>
+                <option value="Abu Dhabi, UAE">Abu Dhabi, UAE</option>
+                <option value="Riyadh, Saudi Arabia">Riyadh, Saudi Arabia</option>
+                <option value="Jeddah, Saudi Arabia">Jeddah, Saudi Arabia</option>
+                <option value="Doha, Qatar">Doha, Qatar</option>
+              </optgroup>
+              <optgroup label="Pakistan">
+                <option value="Lahore, Pakistan">Lahore, Pakistan</option>
+                <option value="Karachi, Pakistan">Karachi, Pakistan</option>
+                <option value="Islamabad, Pakistan">Islamabad, Pakistan</option>
+                <option value="Rawalpindi, Pakistan">Rawalpindi, Pakistan</option>
+                <option value="Faisalabad, Pakistan">Faisalabad, Pakistan</option>
+                <option value="Multan, Pakistan">Multan, Pakistan</option>
+                <option value="Peshawar, Pakistan">Peshawar, Pakistan</option>
+              </optgroup>
+              <optgroup label="Canada, Australia & Europe">
+                <option value="Toronto, Canada">Toronto, Canada</option>
+                <option value="Vancouver, Canada">Vancouver, Canada</option>
+                <option value="Calgary, Canada">Calgary, Canada</option>
+                <option value="Sydney, Australia">Sydney, Australia</option>
+                <option value="Melbourne, Australia">Melbourne, Australia</option>
+                <option value="Brisbane, Australia">Brisbane, Australia</option>
+                <option value="Berlin, Germany">Berlin, Germany</option>
+                <option value="Amsterdam, Netherlands">Amsterdam, Netherlands</option>
+                <option value="Dublin, Ireland">Dublin, Ireland</option>
+                <option value="Singapore">Singapore</option>
+              </optgroup>
+              <option value="__custom__">✎ Custom city / region…</option>
+            </select>
+            <input id="disc-location" value="Austin, TX" placeholder="Type custom city…" style="display:none;margin-top:6px" />
+          </div>
+
+          <div class="field">
+            <label>Lead Limit (up to 1,000)</label>
+            <select id="disc-limit" onchange="onLimitChange(this.value)">
+              <option value="10">10 Leads (Quick)</option>
+              <option value="25" selected>25 Leads (Balanced)</option>
+              <option value="50">50 Leads (Growth)</option>
+              <option value="100">100 Leads (Pro)</option>
+              <option value="250">250 Leads (Agency)</option>
+              <option value="500">500 Leads (Scale)</option>
+              <option value="1000">1,000 Leads (Max)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>&nbsp;</label>
+            <div style="display:flex;gap:6px">
+              <button class="btn-primary" id="disc-hunt-btn" style="flex:1;justify-content:center;padding:9px 16px" onclick="runAutoDiscover()">Hunt Leads</button>
+              <button class="btn-danger" id="disc-stop-btn" style="display:none;padding:9px 12px" onclick="stopAutoDiscover()">Stop</button>
+            </div>
+          </div>
         </div>
-        <div class="checks">
-          <label><input type="checkbox" id="disc-audit" checked /> Full Digital Footprint Audit (Socials, Google/Yelp Reviews, Pixels, Phone & PDF)</label>
-          <label><input type="checkbox" id="disc-seq" /> Auto-Draft 3-Touch Email & LinkedIn Sequence</label>
+        <div class="checks" style="justify-content:space-between">
+          <div style="display:flex;gap:18px;flex-wrap:wrap">
+            <label><input type="checkbox" id="disc-audit" checked /> Full Digital Footprint Audit (Socials, Reviews, Pixels, Phone & PDF)</label>
+            <label><input type="checkbox" id="disc-seq" /> Auto-Draft 3-Touch Email & LinkedIn Sequence</label>
+          </div>
+          <span id="disc-limit-note" style="font-size:11.5px;color:var(--muted)">Multi-angle search · Deduplicated by domain</span>
+        </div>
+        <div id="disc-progress-wrap" style="display:none;margin-top:12px">
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:5px">
+            <span id="disc-progress-label">Scanning…</span>
+            <span class="mono" id="disc-progress-pct">0%</span>
+          </div>
+          <div class="f-track" style="height:8px"><div class="f-bar" id="disc-progress-bar" style="width:0%"></div></div>
         </div>
         <div class="terminal" id="disc-log"></div>
       </div>
@@ -1416,32 +1564,141 @@ function renderCRM() {
   }
 }
 
+let activeDiscSource = null;
+
+function onNichePreset(val) {
+  const inp = document.getElementById('disc-niche');
+  if (val === '__custom__') {
+    inp.style.display = 'block';
+    inp.value = '';
+    inp.focus();
+  } else {
+    inp.style.display = 'none';
+    inp.value = val;
+  }
+}
+
+function onLocationPreset(val) {
+  const inp = document.getElementById('disc-location');
+  if (val === '__custom__') {
+    inp.style.display = 'block';
+    inp.value = '';
+    inp.focus();
+  } else {
+    inp.style.display = 'none';
+    inp.value = val;
+  }
+}
+
+function onLimitChange(val) {
+  const n = Number(val);
+  const auditCb = document.getElementById('disc-audit');
+  const note = document.getElementById('disc-limit-note');
+  if (n > 25) {
+    if (auditCb.checked) {
+      auditCb.checked = false;
+      toast(`Fast batch mode: turned off auto-audit for ${n} leads (audit best leads anytime!)`);
+    }
+    note.textContent = `Fast batch mode (${n} max) · Multi-angle concurrent search · Stop anytime`;
+  } else {
+    note.textContent = 'Multi-angle search · Deduplicated by domain';
+  }
+}
+
+function stopAutoDiscover() {
+  if (activeDiscSource) {
+    activeDiscSource.close();
+    activeDiscSource = null;
+  }
+  document.getElementById('disc-hunt-btn').disabled = false;
+  document.getElementById('disc-hunt-btn').textContent = 'Hunt Leads';
+  document.getElementById('disc-stop-btn').style.display = 'none';
+  document.getElementById('disc-log').textContent += '[STOPPED] Hunt stopped by user. Saved leads are available in Accounts & CRM.\n';
+  loadAll();
+  toast('Lead hunt stopped — saved leads kept in CRM');
+}
+
 function runAutoDiscover() {
   const niche = document.getElementById('disc-niche').value.trim();
   const location = document.getElementById('disc-location').value.trim();
-  const limit = document.getElementById('disc-limit').value;
+  const limit = Number(document.getElementById('disc-limit').value);
   const auto_audit = document.getElementById('disc-audit').checked;
   const auto_sequence = document.getElementById('disc-seq').checked;
-  if (!niche || !location) return alert('Enter both niche and location.');
+  if (!niche || !location) return toast('Select or type both niche and city.', 'err');
 
+  if (activeDiscSource) { activeDiscSource.close(); activeDiscSource = null; }
   const log = document.getElementById('disc-log');
+  const progWrap = document.getElementById('disc-progress-wrap');
+  const progBar = document.getElementById('disc-progress-bar');
+  const progLbl = document.getElementById('disc-progress-label');
+  const progPct = document.getElementById('disc-progress-pct');
+  const huntBtn = document.getElementById('disc-hunt-btn');
+  const stopBtn = document.getElementById('disc-stop-btn');
+
   log.style.display = 'block';
-  log.textContent = `> Hunting "${niche}" in "${location}" (limit ${limit})...\n`;
-  const qs = new URLSearchParams({ niche, location, limit, auto_audit, auto_sequence });
+  log.textContent = `> Hunting "${niche}" in "${location}" (limit up to ${limit.toLocaleString()})...\n`;
+  progWrap.style.display = 'block';
+  progBar.style.width = '4%';
+  progLbl.textContent = `Searching "${niche}" in ${location}…`;
+  progPct.textContent = '4%';
+  huntBtn.disabled = true;
+  huntBtn.textContent = 'Hunting…';
+  stopBtn.style.display = 'inline-flex';
+
+  let processed = 0;
+  let totalFound = limit;
+
+  const qs = new URLSearchParams({ niche, location, limit: String(limit), auto_audit, auto_sequence });
   const es = new EventSource('/api/v3/stream-discover?' + qs.toString());
+  activeDiscSource = es;
+
   es.onmessage = (ev) => {
     const d = JSON.parse(ev.data);
     log.textContent += `[${d.step.toUpperCase()}] ${d.message}\n`;
     log.scrollTop = log.scrollHeight;
+
+    if (d.step === 'found') {
+      const m = String(d.message).match(/Found\s+(\d+)/i);
+      if (m) totalFound = Math.max(1, Number(m[1]));
+      progLbl.textContent = `Found ${totalFound} unique businesses — importing into CRM…`;
+    }
+    if (d.step === 'import') {
+      processed++;
+      const pct = Math.min(98, Math.round((processed / totalFound) * 100));
+      progBar.style.width = pct + '%';
+      progPct.textContent = pct + '%';
+      progLbl.textContent = `Importing ${processed}/${totalFound}…`;
+    }
     if (d.step === 'done') {
       es.close();
+      activeDiscSource = null;
+      huntBtn.disabled = false;
+      huntBtn.textContent = 'Hunt Leads';
+      stopBtn.style.display = 'none';
+      progBar.style.width = '100%';
+      progPct.textContent = '100%';
+      const leads = d.data?.leads || [];
+      progLbl.textContent = `Done! ${leads.length} unique lead(s) ready in CRM.`;
       loadAll();
-      document.getElementById('disc-results').innerHTML = buildTableHTML(d.data?.leads || [], false);
+      document.getElementById('disc-results').innerHTML = buildTableHTML(leads, false);
       document.getElementById('disc-results').style.padding = '0';
+      toast(`✓ Discovered & saved ${leads.length} lead(s)!`, 'good');
+    }
+    if (d.step === 'error') {
+      es.close();
+      activeDiscSource = null;
+      huntBtn.disabled = false;
+      huntBtn.textContent = 'Hunt Leads';
+      stopBtn.style.display = 'none';
+      toast(d.message, 'err');
     }
   };
   es.onerror = () => {
     es.close();
+    activeDiscSource = null;
+    huntBtn.disabled = false;
+    huntBtn.textContent = 'Hunt Leads';
+    stopBtn.style.display = 'none';
     log.textContent += `[ERROR] Connection to backend lost. Ensure FastAPI is running on port 8000.\n`;
     loadAll();
   };

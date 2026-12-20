@@ -613,7 +613,7 @@ async def api_call_lead(lead_id: int, payload: CallTriggerIn = CallTriggerIn()):
 async def api_stream_discover(
     niche: str = Query(...),
     location: str = Query(...),
-    limit: int = Query(6, ge=1, le=20),
+    limit: int = Query(10, ge=1, le=1000),
     auto_audit: bool = Query(True),
     auto_sequence: bool = Query(False),
 ):

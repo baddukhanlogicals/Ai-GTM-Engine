@@ -241,3 +241,26 @@ def test_white_label_settings_and_seed_demo(client):
     slug = seed.json()["leads"][0]["microsite_slug"]
     ms = client.get(f"/api/v3/microsite/{slug}?preview=1").json()
     assert ms["workspace_settings"]["agency_name"] == "Nova Growth AI"
+
+
+def test_discover_leads_scales_up_to_1000(client, monkeypatch):
+    import asyncio
+    captured = {}
+
+    async def fake_search(query, max_results=10):
+        captured.setdefault("queries", []).append(query)
+        idx = len(captured["queries"])
+        return [
+            {"url": f"https://clinic-{idx}-{j}.example.com", "title": f"Clinic {idx}-{j}", "content": "Test"}
+            for j in range(max_results)
+        ]
+
+    monkeypatch.setattr(auditor, "_tavily_search", fake_search)
+    res = asyncio.run(auditor.discover_leads("Dental Clinics", "Austin, TX", limit=1000))
+    assert res["requested_limit"] == 1000
+    assert res["count"] > 100
+    assert len(captured["queries"]) > 10
+
+    # FastAPI query param rejects > 1000
+    bad = client.get("/api/v3/stream-discover?niche=Dental&location=Austin&limit=1001")
+    assert bad.status_code == 422

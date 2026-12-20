@@ -93,63 +93,122 @@ async def _tavily_search(query: str, max_results: int = 5) -> List[Dict[str, Any
 
 async def discover_leads(niche: str, location: str, limit: int = 10) -> Dict[str, Any]:
     """
-    Free area lead discovery:
-    1) Uses Tavily web search for real US/UK/international businesses in the given niche & location.
+    Free area lead discovery (supports 1 to 1,000 leads):
+    1) Uses multi-angle concurrent Tavily web searches for real US/UK/UAE/PK/global businesses.
     2) Filters out directory/aggregator pages and deduplicates by domain.
     """
-    limit = max(1, min(limit, 25))
+    import asyncio as _asyncio
+
+    limit = max(1, min(limit, 1000))
     blocked_domains = {
         "yelp.com", "tripadvisor.com", "yellowpages.com", "bbb.org", "angi.com",
         "thumbtack.com", "clutch.co", "trustpilot.com", "facebook.com", "instagram.com",
         "linkedin.com", "youtube.com", "tiktok.com", "reddit.com", "wikipedia.org",
         "glassdoor.com", "indeed.com", "mapquest.com", "foursquare.com", "expertise.com",
         "bark.com", "yell.com", "checkatrade.com", "houzz.com", "zocdoc.com",
-        "healthgrades.com", "webmd.com", "google.com"
+        "healthgrades.com", "webmd.com", "google.com", "bing.com", "yahoo.com",
+        "apple.com", "amazon.com", "pinterest.com", "x.com", "twitter.com",
+        "forbes.com", "bloomberg.com", "medium.com", "quora.com", "maptons.com",
+        "nextdoor.com", "manta.com", "superpages.com", "chamberofcommerce.com",
     }
 
-    queries = [
+    base_modifiers = [
         f'{niche} in {location} official website contact',
         f'best {niche} "{location}" phone email',
+        f'top rated {niche} {location} book appointment',
+        f'local {niche} near {location} website',
+        f'licensed {niche} {location} services quote',
+        f'affordable {niche} {location} reviews contact',
+        f'trusted {niche} specialists in {location}',
+        f'leading {niche} company {location} about us',
+        f'{niche} {location} downtown north south east west',
+        f'independent {niche} {location} schedule consultation',
+        f'family owned {niche} in {location}',
+        f'boutique {niche} {location} official site',
+        f'emergency {niche} {location} contact number',
+        f'commercial {niche} {location} request quote',
+        f'residential {niche} {location} free estimate',
+        f'modern {niche} {location} services pricing',
+        f'certified {niche} {location} team contact',
+        f'premium {niche} {location} client reviews',
+        f'new {niche} clinic agency office {location}',
+        f'{niche} provider directory {location} .com',
     ]
 
+    # Expand with A-Z/regional queries when requesting large batches (100 - 1,000)
+    queries = list(base_modifiers)
+    if limit > 50:
+        sub_areas = ["central", "north", "south", "east", "west", "midtown", "uptown", "suburbs", "metro", "greater"]
+        for area in sub_areas:
+            queries.append(f'{niche} {area} {location} official website')
+            queries.append(f'best {niche} {area} {location} contact')
+    if limit > 200:
+        for ch in "abcdefghijlmnprstw":
+            queries.append(f'{niche} {location} "{ch}" services website')
+
+    per_query_max = 20 if limit > 20 else 10
+    batch_size = 5 if limit > 20 else 2
+    max_queries = min(len(queries), 2 if limit <= 10 else (6 if limit <= 30 else (18 if limit <= 150 else 58)))
+    selected_queries = queries[:max_queries]
+
     found: Dict[str, Dict[str, Any]] = {}
-    for q in queries:
-        results = await _tavily_search(q, max_results=10)
-        for item in results:
-            url = item.get("url", "")
-            domain = _clean_domain(url)
-            if not domain or domain in blocked_domains:
-                continue
-            if any(domain.endswith("." + b) for b in blocked_domains):
-                continue
-            if domain in found:
-                continue
+    empty_batches = 0
 
-            title = html.unescape(item.get("title", "")).strip()
-            name = _clean_company_name(title, domain)
-            snippet = html.unescape(item.get("content", "")).strip()
+    for start in range(0, len(selected_queries), batch_size):
+        batch = selected_queries[start:start + batch_size]
+        before_count = len(found)
+        batch_results = await _asyncio.gather(
+            *[_tavily_search(q, max_results=per_query_max) for q in batch],
+            return_exceptions=True,
+        )
+        for results in batch_results:
+            if not isinstance(results, list):
+                continue
+            for item in results:
+                url = item.get("url", "")
+                domain = _clean_domain(url)
+                if not domain or domain in blocked_domains:
+                    continue
+                if any(domain.endswith("." + b) for b in blocked_domains):
+                    continue
+                if domain in found:
+                    continue
 
-            found[domain] = {
-                "company": name[:80],
-                "website": f"https://{domain}",
-                "domain": domain,
-                "location": location,
-                "niche": niche,
-                "source_url": url,
-                "snippet": snippet[:280],
-            }
+                title = html.unescape(item.get("title", "")).strip()
+                name = _clean_company_name(title, domain)
+                snippet = html.unescape(item.get("content", "")).strip()
+
+                found[domain] = {
+                    "company": name[:80],
+                    "website": f"https://{domain}",
+                    "domain": domain,
+                    "location": location,
+                    "niche": niche,
+                    "source_url": url,
+                    "snippet": snippet[:280],
+                }
+                if len(found) >= limit:
+                    break
             if len(found) >= limit:
                 break
+
         if len(found) >= limit:
             break
+        if len(found) == before_count:
+            empty_batches += 1
+            if empty_batches >= 2:
+                break
+        else:
+            empty_batches = 0
 
     leads = list(found.values())
     return {
         "niche": niche,
         "location": location,
         "count": len(leads),
+        "requested_limit": limit,
         "leads": leads,
-        "discovery_source": "tavily_free_search",
+        "discovery_source": "tavily_multi_angle_search",
     }
 
 
