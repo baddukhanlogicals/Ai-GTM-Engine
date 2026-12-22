@@ -736,7 +736,7 @@
       </div>
 
       <div class="card">
-        <div class="form-grid" style="grid-template-columns: 1.25fr 1.25fr 0.9fr auto">
+        <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr))">
           <div class="field">
             <label>Target Niche</label>
             <select id="disc-niche-sel" onchange="onNichePreset(this.value)">
@@ -796,72 +796,34 @@
           </div>
 
           <div class="field">
-            <label>City / Region</label>
-            <select id="disc-location-sel" onchange="onLocationPreset(this.value)">
-              <optgroup label="United States">
-                <option value="Austin, TX" selected>Austin, TX</option>
-                <option value="New York, NY">New York, NY</option>
-                <option value="Los Angeles, CA">Los Angeles, CA</option>
-                <option value="Miami, FL">Miami, FL</option>
-                <option value="Dallas, TX">Dallas, TX</option>
-                <option value="Houston, TX">Houston, TX</option>
-                <option value="Chicago, IL">Chicago, IL</option>
-                <option value="Phoenix, AZ">Phoenix, AZ</option>
-                <option value="San Francisco, CA">San Francisco, CA</option>
-                <option value="San Diego, CA">San Diego, CA</option>
-                <option value="Seattle, WA">Seattle, WA</option>
-                <option value="Denver, CO">Denver, CO</option>
-                <option value="Atlanta, GA">Atlanta, GA</option>
-                <option value="Boston, MA">Boston, MA</option>
-                <option value="Las Vegas, NV">Las Vegas, NV</option>
-                <option value="Orlando, FL">Orlando, FL</option>
-                <option value="Charlotte, NC">Charlotte, NC</option>
-                <option value="Nashville, TN">Nashville, TN</option>
-              </optgroup>
-              <optgroup label="United Kingdom">
-                <option value="London, UK">London, UK</option>
-                <option value="Manchester, UK">Manchester, UK</option>
-                <option value="Birmingham, UK">Birmingham, UK</option>
-                <option value="Leeds, UK">Leeds, UK</option>
-                <option value="Glasgow, UK">Glasgow, UK</option>
-                <option value="Bristol, UK">Bristol, UK</option>
-                <option value="Edinburgh, UK">Edinburgh, UK</option>
-              </optgroup>
-              <optgroup label="UAE & Middle East">
-                <option value="Dubai, UAE">Dubai, UAE</option>
-                <option value="Abu Dhabi, UAE">Abu Dhabi, UAE</option>
-                <option value="Riyadh, Saudi Arabia">Riyadh, Saudi Arabia</option>
-                <option value="Jeddah, Saudi Arabia">Jeddah, Saudi Arabia</option>
-                <option value="Doha, Qatar">Doha, Qatar</option>
-              </optgroup>
-              <optgroup label="Pakistan">
-                <option value="Lahore, Pakistan">Lahore, Pakistan</option>
-                <option value="Karachi, Pakistan">Karachi, Pakistan</option>
-                <option value="Islamabad, Pakistan">Islamabad, Pakistan</option>
-                <option value="Rawalpindi, Pakistan">Rawalpindi, Pakistan</option>
-                <option value="Faisalabad, Pakistan">Faisalabad, Pakistan</option>
-                <option value="Multan, Pakistan">Multan, Pakistan</option>
-                <option value="Peshawar, Pakistan">Peshawar, Pakistan</option>
-              </optgroup>
-              <optgroup label="Canada, Australia & Europe">
-                <option value="Toronto, Canada">Toronto, Canada</option>
-                <option value="Vancouver, Canada">Vancouver, Canada</option>
-                <option value="Calgary, Canada">Calgary, Canada</option>
-                <option value="Sydney, Australia">Sydney, Australia</option>
-                <option value="Melbourne, Australia">Melbourne, Australia</option>
-                <option value="Brisbane, Australia">Brisbane, Australia</option>
-                <option value="Berlin, Germany">Berlin, Germany</option>
-                <option value="Amsterdam, Netherlands">Amsterdam, Netherlands</option>
-                <option value="Dublin, Ireland">Dublin, Ireland</option>
-                <option value="Singapore">Singapore</option>
-              </optgroup>
-              <option value="__custom__">✎ Custom city / region…</option>
+            <label>1. Country</label>
+            <select id="disc-country" onchange="onCountryChange(this.value)">
+              <option value="United States" selected>United States</option>
+              <option value="United Kingdom">United Kingdom</option>
+              <option value="Canada">Canada</option>
+              <option value="Australia">Australia</option>
+              <option value="United Arab Emirates">United Arab Emirates</option>
+              <option value="Pakistan">Pakistan</option>
+              <option value="Saudi Arabia">Saudi Arabia</option>
+              <option value="Germany">Germany</option>
+              <option value="India">India</option>
+              <option value="Singapore">Singapore</option>
             </select>
-            <input id="disc-location" value="Austin, TX" placeholder="Type custom city…" style="display:none;margin-top:6px" />
           </div>
 
           <div class="field">
-            <label>Lead Limit (up to 1,000)</label>
+            <label>2. State / Province</label>
+            <select id="disc-state" onchange="syncComposedLocation()"></select>
+          </div>
+
+          <div class="field">
+            <label>3. City (Optional)</label>
+            <input id="disc-city" placeholder="e.g. Austin (or leave blank for whole state)" oninput="syncComposedLocation()" />
+            <input id="disc-location" type="hidden" value="Texas, United States" />
+          </div>
+
+          <div class="field">
+            <label>Lead Limit</label>
             <select id="disc-limit" onchange="onLimitChange(this.value)">
               <option value="10">10 Leads (Quick)</option>
               <option value="25" selected>25 Leads (Balanced)</option>
@@ -872,6 +834,15 @@
               <option value="1000">1,000 Leads (Max)</option>
             </select>
           </div>
+
+          <div class="field">
+            <label>Data Engine</label>
+            <select id="disc-mode">
+              <option value="hybrid" selected>Hybrid (Direct Scraper + AI)</option>
+              <option value="scrape_only">Direct Web Scraper Only ($0 API)</option>
+            </select>
+          </div>
+
           <div class="field">
             <label>&nbsp;</label>
             <div style="display:flex;gap:6px">
@@ -882,10 +853,11 @@
         </div>
         <div class="checks" style="justify-content:space-between">
           <div style="display:flex;gap:18px;flex-wrap:wrap">
-            <label><input type="checkbox" id="disc-audit" checked /> Full Digital Footprint Audit (Socials, Reviews, Pixels, Phone & PDF)</label>
-            <label><input type="checkbox" id="disc-seq" /> Auto-Draft 3-Touch Email & LinkedIn Sequence</label>
+            <label><input type="checkbox" id="disc-audit" checked /> Multi-Page Crawl &amp; Activity Verification (/, /contact, /about, /sitemap.xml)</label>
+            <label><input type="checkbox" id="disc-exclude-stale" checked /> Auto-Skip Dead, Broken &amp; Stale (&gt;6 mo inactive) Businesses</label>
+            <label><input type="checkbox" id="disc-seq" /> Auto-Draft 3-Touch Sequence</label>
           </div>
-          <span id="disc-limit-note" style="font-size:11.5px;color:var(--muted)">Multi-angle search · Deduplicated by domain</span>
+          <span id="disc-limit-note" style="font-size:11.5px;color:var(--muted)">Direct web scraper + dead/stale business filter active</span>
         </div>
         <div id="disc-progress-wrap" style="display:none;margin-top:12px">
           <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:5px">
@@ -1049,12 +1021,13 @@
             </select>
           </div>
           <div class="field">
-            <label>Neural Voice</label>
+            <label>Voice Engine &amp; Speed</label>
             <select id="lv-voice">
-              <option value="en-US-AndrewNeural">Andrew (US Male)</option>
-              <option value="en-US-AriaNeural">Aria (US Female)</option>
-              <option value="en-US-BrianNeural">Brian (Warm Male)</option>
-              <option value="en-GB-SoniaNeural">Sonia (UK Female)</option>
+              <option value="instant" selected>⚡ Instant Low-Latency (&lt;0.5s)</option>
+              <option value="en-US-AndrewNeural">🎙 Andrew HD (US Male)</option>
+              <option value="en-US-AriaNeural">🎙 Aria HD (US Female)</option>
+              <option value="en-US-BrianNeural">🎙 Brian HD (Warm Male)</option>
+              <option value="en-GB-SoniaNeural">🎙 Sonia HD (UK Female)</option>
             </select>
           </div>
         </div>
@@ -1175,15 +1148,18 @@
   </div>
 </div>
 
-<!-- WHITE-LABEL SETTINGS MODAL -->
+<!-- WHITE-LABEL & SENDER EMAIL SETTINGS MODAL -->
 <div class="modal-bg" id="settings-bg" onclick="if(event.target===this) closeSettings()">
-  <div class="modal-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-      <div><h2 style="font-size:18px">Agency White-Label Settings</h2><div style="font-size:12px;color:var(--muted)">Applies live to your dashboard and all client microsites</div></div>
+  <div class="modal-card" style="max-width:560px;max-height:88vh;overflow-y:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div><h2 style="font-size:18px">Agency Branding &amp; Sender Email Setup</h2><div style="font-size:12px;color:var(--muted)">Configure your company branding &amp; exact outbound From-Email (SMTP or Resend)</div></div>
       <button onclick="closeSettings()">✕</button>
     </div>
-    <div class="field" style="margin-bottom:12px"><label>Agency / Product Name</label><input id="set-agency" placeholder="e.g. Apex Growth Labs" /></div>
-    <div class="field" style="margin-bottom:12px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      <div class="field"><label>Agency / Company Name</label><input id="set-agency" placeholder="e.g. Sharkstack AI" /></div>
+      <div class="field"><label>Calendly / Cal.com Booking URL</label><input id="set-booking" placeholder="https://calendly.com/your-agency/15min" /></div>
+    </div>
+    <div class="field" style="margin-bottom:14px">
       <label>Brand Accent Color</label>
       <div style="display:flex;gap:8px;align-items:center">
         <input id="set-color" value="#C85A2B" style="width:120px" class="mono" />
@@ -1196,8 +1172,39 @@
         </div>
       </div>
     </div>
-    <div class="field" style="margin-bottom:16px"><label>Calendly / Cal.com Booking URL (optional)</label><input id="set-booking" placeholder="https://calendly.com/your-agency/15min" /></div>
-    <button class="btn-primary" style="width:100%;justify-content:center;padding:10px" onclick="saveSettings()">Save White-Label Branding</button>
+
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;margin-bottom:12px">
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:4px">Outbound Email Sender (Which Email Sends Outreach)</div>
+      <div id="set-active-mailer" style="font-size:11.5px;color:var(--muted);margin-bottom:10px"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div class="field"><label>Sender Display Name</label><input id="set-sender-name" placeholder="e.g. Sami from Sharkstack" /></div>
+        <div class="field"><label>Provider Mode</label>
+          <select id="set-email-provider">
+            <option value="auto">Auto (Company SMTP if set, else Resend)</option>
+            <option value="smtp">Company SMTP (Gmail / Outlook / Zoho)</option>
+            <option value="resend">Resend API (Verified Domain)</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div class="field"><label>From Email Address</label><input id="set-from-email" placeholder="sales@yourcompany.com" /></div>
+        <div class="field"><label>Reply-To Email</label><input id="set-reply-to" placeholder="you@yourcompany.com" /></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1.4fr 0.6fr;gap:10px;margin-bottom:10px">
+        <div class="field"><label>SMTP Host (e.g. smtp.gmail.com / smtp.zoho.com)</label><input id="set-smtp-host" placeholder="smtp.gmail.com" /></div>
+        <div class="field"><label>SMTP Port</label><input id="set-smtp-port" type="number" value="587" /></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div class="field"><label>SMTP Username (Your Email)</label><input id="set-smtp-user" placeholder="sales@yourcompany.com" /></div>
+        <div class="field"><label>SMTP App Password</label><input id="set-smtp-pass" type="password" placeholder="Leave blank to keep saved password" /></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+        <input id="set-test-to" placeholder="Send test email to…" style="flex:1" />
+        <button onclick="sendTestMailerEmail()">Send Test Email</button>
+      </div>
+    </div>
+
+    <button class="btn-primary" style="width:100%;justify-content:center;padding:10px" onclick="saveSettings()">Save Branding &amp; Sender Settings</button>
   </div>
 </div>
 
@@ -1344,6 +1351,20 @@ function openSettings() {
   document.getElementById('set-agency').value = wsSettings.agency_name || 'Kova GTM';
   document.getElementById('set-color').value = wsSettings.brand_color || '#C85A2B';
   document.getElementById('set-booking').value = wsSettings.booking_url || '';
+  document.getElementById('set-sender-name').value = wsSettings.sender_name || wsSettings.agency_name || 'Kova GTM';
+  document.getElementById('set-email-provider').value = wsSettings.email_provider || 'auto';
+  document.getElementById('set-from-email').value = wsSettings.from_email || '';
+  document.getElementById('set-reply-to').value = wsSettings.reply_to_email || '';
+  document.getElementById('set-smtp-host').value = wsSettings.smtp_host || '';
+  document.getElementById('set-smtp-port').value = wsSettings.smtp_port || 587;
+  document.getElementById('set-smtp-user').value = wsSettings.smtp_user || '';
+  document.getElementById('set-smtp-pass').value = '';
+  const am = document.getElementById('set-active-mailer');
+  if (am) {
+    am.innerHTML = mailerStatus.configured
+      ? `Currently sending via <b>${esc(mailerStatus.provider.toUpperCase())}</b> as <code>${esc(mailerStatus.from_email)}</code>${mailerStatus.sandbox_warning ? `<div style="color:#B45309;margin-top:3px">⚠ ${esc(mailerStatus.sandbox_warning)}</div>` : ''}`
+      : `Not configured yet — enter your Company SMTP (Gmail/Outlook/Zoho) below.`;
+  }
   document.getElementById('settings-bg').style.display = 'flex';
 }
 function closeSettings() { document.getElementById('settings-bg').style.display = 'none'; }
@@ -1352,13 +1373,35 @@ async function saveSettings() {
   const payload = {
     agency_name: document.getElementById('set-agency').value.trim(),
     brand_color: document.getElementById('set-color').value.trim(),
-    booking_url: document.getElementById('set-booking').value.trim()
+    booking_url: document.getElementById('set-booking').value.trim(),
+    sender_name: document.getElementById('set-sender-name').value.trim(),
+    email_provider: document.getElementById('set-email-provider').value,
+    from_email: document.getElementById('set-from-email').value.trim(),
+    reply_to_email: document.getElementById('set-reply-to').value.trim(),
+    smtp_host: document.getElementById('set-smtp-host').value.trim(),
+    smtp_port: Number(document.getElementById('set-smtp-port').value) || 587,
+    smtp_user: document.getElementById('set-smtp-user').value.trim(),
+    smtp_pass: document.getElementById('set-smtp-pass').value.trim()
   };
   const res = await fetch('/api/v3/settings', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
   const ws = await res.json();
   applyBranding(ws);
+  await loadAll();
   closeSettings();
-  toast('✓ White-label branding saved & applied!', 'good');
+  toast('✓ Branding & Sender Email settings saved!', 'good');
+}
+async function sendTestMailerEmail() {
+  const to = document.getElementById('set-test-to').value.trim();
+  if (!to || !to.includes('@')) return toast('Enter a valid recipient email for test.', 'err');
+  toast('Sending test email…');
+  try {
+    const r = await fetch('/api/v3/mailer/test', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ to_email: to }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Failed');
+    toast(`✓ Test email sent from ${d.from_email} via ${d.provider.toUpperCase()}!`, 'good');
+  } catch (e) {
+    toast('Test failed: ' + e.message, 'err');
+  }
 }
 
 async function seedDemoData(btn) {
@@ -1592,16 +1635,36 @@ function onNichePreset(val) {
   }
 }
 
-function onLocationPreset(val) {
-  const inp = document.getElementById('disc-location');
-  if (val === '__custom__') {
-    inp.style.display = 'block';
-    inp.value = '';
-    inp.focus();
-  } else {
-    inp.style.display = 'none';
-    inp.value = val;
-  }
+const COUNTRY_STATES = {
+  "United States": ["Texas", "California", "Florida", "New York", "Illinois", "Arizona", "Georgia", "Washington", "Colorado", "Massachusetts", "Nevada", "North Carolina", "Tennessee", "Ohio", "Virginia", "New Jersey", "Pennsylvania"],
+  "United Kingdom": ["England (London / South)", "England (Manchester / North)", "England (Midlands)", "Scotland", "Wales", "Northern Ireland"],
+  "Canada": ["Ontario", "British Columbia", "Alberta", "Quebec", "Manitoba", "Nova Scotia"],
+  "Australia": ["New South Wales", "Victoria", "Queensland", "Western Australia", "South Australia"],
+  "United Arab Emirates": ["Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Ras Al Khaimah"],
+  "Pakistan": ["Punjab", "Sindh", "Islamabad Capital Territory", "Khyber Pakhtunkhwa", "Balochistan"],
+  "Saudi Arabia": ["Riyadh Province", "Makkah Province (Jeddah)", "Eastern Province (Dammam)", "Madinah"],
+  "Germany": ["Berlin", "Bavaria (Munich)", "Hamburg", "Hesse (Frankfurt)", "North Rhine-Westphalia"],
+  "India": ["Maharashtra", "Karnataka (Bengaluru)", "Delhi NCR", "Tamil Nadu", "Telangana", "Gujarat"],
+  "Singapore": ["Central Region", "East Region", "West Region", "North Region"]
+};
+
+function onCountryChange(country) {
+  const stSel = document.getElementById('disc-state');
+  if (!stSel) return;
+  const states = COUNTRY_STATES[country] || ["All Regions"];
+  stSel.innerHTML = states.map(s => `<option value="${s}">${s}</option>`).join('');
+  const cityInp = document.getElementById('disc-city');
+  if (cityInp) cityInp.value = '';
+  syncComposedLocation();
+}
+
+function syncComposedLocation() {
+  const country = document.getElementById('disc-country')?.value || 'United States';
+  const state = document.getElementById('disc-state')?.value || '';
+  const city = (document.getElementById('disc-city')?.value || '').trim();
+  const parts = [city, state, country].filter(Boolean);
+  const locInp = document.getElementById('disc-location');
+  if (locInp) locInp.value = parts.join(', ');
 }
 
 function onLimitChange(val) {
@@ -1676,7 +1739,9 @@ function runAutoDiscover() {
   let processed = 0;
   let totalFound = limit;
 
-  const qs = new URLSearchParams({ niche, location, limit: String(limit), auto_audit, auto_sequence });
+  const mode = document.getElementById('disc-mode')?.value || 'hybrid';
+  const exclude_stale = document.getElementById('disc-exclude-stale')?.checked !== false;
+  const qs = new URLSearchParams({ niche, location, limit: String(limit), auto_audit, auto_sequence, mode, exclude_stale });
   const es = new EventSource('/api/v3/stream-discover?' + qs.toString());
   activeDiscSource = es;
 
@@ -2313,15 +2378,18 @@ async function _lvTurn(userText, isOpening = false) {
 
   const leadVal = document.getElementById('lv-lead-select').value;
   const leadObj = allLeads.find(x => String(x.id) === String(leadVal));
+  const selectedVoice = document.getElementById('lv-voice').value;
+  const isInstant = selectedVoice === 'instant';
   const payload = {
     lead_id: leadVal ? Number(leadVal) : null,
     company: leadObj ? leadObj.company : 'Demo Tech Prospect',
     service_focus: document.getElementById('lv-service').value,
     agent_role: document.getElementById('lv-role').value,
-    voice: document.getElementById('lv-voice').value,
+    voice: isInstant ? 'en-US-AndrewNeural' : selectedVoice,
     user_speech: userText,
     history: lvHistory,
-    is_opening: isOpening
+    is_opening: isOpening,
+    skip_tts: isInstant
   };
 
   try {
@@ -2333,15 +2401,23 @@ async function _lvTurn(userText, isOpening = false) {
     if (!lvActive) return;
     if (!isOpening && userText) lvHistory.push({ role: 'user', content: userText });
     lvHistory.push({ role: 'assistant', content: d.reply });
-    _lvAppend('AI Voice Agent', d.reply);
+    _lvAppend(`AI Voice Agent (${d.latency_ms || 0}ms)`, d.reply);
 
-    if (d.audio_base64) {
-      _lvSetState('speaking', 'AI Voice Agent is speaking…', 'Listen on your speakers — mic will open automatically right after');
+    if (d.audio_base64 && !isInstant) {
+      _lvSetState('speaking', 'AI Voice Agent is speaking…', `Neural HD voice (${d.latency_ms || 0}ms) — mic opens right after`);
       if (lvAudio) { lvAudio.pause(); }
       lvAudio = new Audio('data:audio/mp3;base64,' + d.audio_base64);
       lvAudio.onended = () => { if (lvActive) startMicListen(); };
       lvAudio.onerror = () => { if (lvActive) startMicListen(); };
       await lvAudio.play().catch(() => { if (lvActive) startMicListen(); });
+    } else if ('speechSynthesis' in window) {
+      _lvSetState('speaking', 'AI Voice Agent is speaking…', `Instant Voice (${d.latency_ms || 0}ms) — mic opens right after`);
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(d.reply);
+      utt.rate = 1.05;
+      utt.onend = () => { if (lvActive) startMicListen(); };
+      utt.onerror = () => { if (lvActive) startMicListen(); };
+      window.speechSynthesis.speak(utt);
     } else {
       startMicListen();
     }
@@ -2420,6 +2496,7 @@ async function endLiveVoiceCall() {
   }
 }
 
+onCountryChange(document.getElementById('disc-country')?.value || 'United States');
 loadAll();
 </script>
 </body>

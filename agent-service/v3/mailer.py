@@ -7,55 +7,116 @@ from email.message import EmailMessage
 from typing import Any, Dict
 
 import httpx
+from . import database as db
 
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 
-def get_mailer_status() -> Dict[str, Any]:
-    resend_key = os.getenv("RESEND_API_KEY", "").strip()
-    smtp_host = os.getenv("SMTP_HOST", "").strip()
-    smtp_user = os.getenv("SMTP_USER", "").strip()
-    smtp_pass = os.getenv("SMTP_PASS", "").strip()
-    from_email = os.getenv("FROM_EMAIL", "").strip()
+def _format_from(sender_name: str, email_addr: str) -> str:
+    addr = (email_addr or "").strip()
+    if not addr:
+        return ""
+    if "<" in addr and ">" in addr:
+        return addr
+    name = (sender_name or "Kova GTM").strip()
+    return f"{name} <{addr}>"
 
-    if resend_key and "your_" not in resend_key.lower():
-        return {
-            "configured": True,
-            "provider": "resend",
-            "from_email": from_email or "Kova GTM <onboarding@resend.dev>",
-        }
-    if smtp_host and smtp_user and smtp_pass:
+
+def get_mailer_status() -> Dict[str, Any]:
+    ws = db.get_workspace_settings(include_secrets=True)
+    pref = (ws.get("email_provider") or "auto").lower()
+    sender_name = ws.get("sender_name") or ws.get("agency_name") or "Kova GTM"
+    ws_from = (ws.get("from_email") or "").strip()
+    reply_to = (ws.get("reply_to_email") or "").strip()
+
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    has_resend = bool(resend_key and "your_" not in resend_key.lower())
+
+    smtp_host = (ws.get("smtp_host") or os.getenv("SMTP_HOST", "")).strip()
+    smtp_port = int(ws.get("smtp_port") or os.getenv("SMTP_PORT", "587") or 587)
+    smtp_user = (ws.get("smtp_user") or os.getenv("SMTP_USER", "")).strip()
+    smtp_pass = (ws.get("smtp_pass") or os.getenv("SMTP_PASS", "")).strip()
+    has_smtp = bool(smtp_host and smtp_user and smtp_pass)
+
+    env_from = os.getenv("FROM_EMAIL", "").strip()
+
+    # Prefer custom company SMTP if explicitly chosen OR if configured in Workspace Settings
+    if (pref == "smtp" or (pref == "auto" and ws.get("smtp_host") and has_smtp)) and has_smtp:
+        resolved_from = _format_from(sender_name, ws_from or smtp_user or env_from)
         return {
             "configured": True,
             "provider": "smtp",
-            "from_email": from_email or smtp_user,
+            "from_email": resolved_from,
+            "reply_to_email": reply_to or smtp_user,
             "smtp_host": smtp_host,
+            "smtp_port": smtp_port,
+            "sandbox_warning": "",
+        }
+    if has_resend and pref != "smtp":
+        raw_from = ws_from or env_from or "Kova GTM <onboarding@resend.dev>"
+        resolved_from = _format_from(sender_name, raw_from)
+        is_sandbox = "onboarding@resend.dev" in resolved_from.lower()
+        return {
+            "configured": True,
+            "provider": "resend",
+            "from_email": resolved_from,
+            "reply_to_email": reply_to,
+            "sandbox_warning": (
+                "Using Resend sandbox (onboarding@resend.dev) — only delivers to your own Resend email. "
+                "Add your verified domain or Company SMTP in Settings to email any prospect."
+                if is_sandbox else ""
+            ),
+        }
+    if has_smtp:
+        resolved_from = _format_from(sender_name, ws_from or smtp_user or env_from)
+        return {
+            "configured": True,
+            "provider": "smtp",
+            "from_email": resolved_from,
+            "reply_to_email": reply_to or smtp_user,
+            "smtp_host": smtp_host,
+            "smtp_port": smtp_port,
+            "sandbox_warning": "",
         }
     return {
         "configured": False,
         "provider": "none",
         "from_email": "",
-        "hint": "Set RESEND_API_KEY (recommended) or SMTP_HOST/SMTP_USER/SMTP_PASS in agent-service/.env",
+        "reply_to_email": reply_to,
+        "sandbox_warning": "",
+        "hint": "Configure your Company SMTP (Gmail/Outlook/Zoho) in Settings or set RESEND_API_KEY.",
     }
 
 
-def _send_via_smtp_sync(to_email: str, subject: str, body: str, from_email: str) -> Dict[str, Any]:
-    host = os.getenv("SMTP_HOST", "").strip()
-    port = int(os.getenv("SMTP_PORT", "587"))
-    user = os.getenv("SMTP_USER", "").strip()
-    password = os.getenv("SMTP_PASS", "").strip()
-
+def _send_via_smtp_sync(
+    to_email: str,
+    subject: str,
+    body: str,
+    from_email: str,
+    reply_to: str,
+    host: str,
+    port: int,
+    user: str,
+    password: str,
+) -> Dict[str, Any]:
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = from_email or user
     msg["To"] = to_email
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg.set_content(body)
 
-    with smtplib.SMTP(host, port, timeout=15) as server:
-        server.starttls()
-        server.login(user, password)
-        server.send_message(msg)
-    return {"sent": True, "provider": "smtp", "message_id": f"smtp:{host}"}
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=15) as server:
+            server.login(user, password)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=15) as server:
+            server.starttls()
+            server.login(user, password)
+            server.send_message(msg)
+    return {"sent": True, "provider": "smtp", "from_email": from_email or user, "message_id": f"smtp:{host}"}
 
 
 async def send_outreach_email(to_email: str, subject: str, body: str) -> Dict[str, Any]:
@@ -68,6 +129,14 @@ async def send_outreach_email(to_email: str, subject: str, body: str) -> Dict[st
 
     if status["provider"] == "resend":
         resend_key = os.getenv("RESEND_API_KEY", "").strip()
+        payload: Dict[str, Any] = {
+            "from": status["from_email"],
+            "to": [to_email],
+            "subject": subject,
+            "text": body,
+        }
+        if status.get("reply_to_email"):
+            payload["reply_to"] = status["reply_to_email"]
         async with httpx.AsyncClient(timeout=15.0) as client:
             r = await client.post(
                 "https://api.resend.com/emails",
@@ -75,19 +144,30 @@ async def send_outreach_email(to_email: str, subject: str, body: str) -> Dict[st
                     "Authorization": f"Bearer {resend_key}",
                     "Content-Type": "application/json",
                 },
-                json={
-                    "from": status["from_email"],
-                    "to": [to_email],
-                    "subject": subject,
-                    "text": body,
-                },
+                json=payload,
             )
             if r.status_code >= 400:
                 raise RuntimeError(f"Resend API error ({r.status_code}): {r.text[:180]}")
             data = r.json()
-            return {"sent": True, "provider": "resend", "message_id": data.get("id", "")}
+            return {"sent": True, "provider": "resend", "from_email": status["from_email"], "message_id": data.get("id", "")}
 
-    return await asyncio.to_thread(_send_via_smtp_sync, to_email, subject, body, status["from_email"])
+    ws = db.get_workspace_settings(include_secrets=True)
+    host = (ws.get("smtp_host") or os.getenv("SMTP_HOST", "")).strip()
+    port = int(ws.get("smtp_port") or os.getenv("SMTP_PORT", "587") or 587)
+    user = (ws.get("smtp_user") or os.getenv("SMTP_USER", "")).strip()
+    password = (ws.get("smtp_pass") or os.getenv("SMTP_PASS", "")).strip()
+    return await asyncio.to_thread(
+        _send_via_smtp_sync,
+        to_email,
+        subject,
+        body,
+        status["from_email"],
+        status.get("reply_to_email", ""),
+        host,
+        port,
+        user,
+        password,
+    )
 
 
 def _rule_based_classify(reply_text: str) -> Dict[str, Any]:

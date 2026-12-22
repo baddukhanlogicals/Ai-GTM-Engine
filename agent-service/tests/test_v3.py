@@ -264,3 +264,51 @@ def test_discover_leads_scales_up_to_1000(client, monkeypatch):
     # FastAPI query param rejects > 1000
     bad = client.get("/api/v3/stream-discover?niche=Dental&location=Austin&limit=1001")
     assert bad.status_code == 422
+
+
+def test_dead_or_broken_website_never_marked_hot():
+    import asyncio
+    from v3 import enricher
+
+    # Unreachable / non-existent domain must NEVER be scored HOT
+    res = asyncio.run(enricher.deep_enrich_website("https://this-domain-does-not-exist-99999.invalid", "Dead Biz"))
+    assert res["tier"] == "DISQUALIFIED"
+    assert res["opportunity_score"] <= 15
+    assert res["activity_status"] == "DEAD_OR_UNREACHABLE"
+
+
+def test_stale_45_week_old_business_detected_as_inactive():
+    from v3 import enricher
+
+    stale = enricher._analyze_freshness(
+        body="<html><body><footer>Copyright 2020 Old Biz</footer></body></html>",
+        sitemap_text="",
+        last_mod_header="",
+        reviews=[{"title": "Instagram", "snippet": "Last posted 48 weeks ago"}],
+    )
+    assert stale["activity_status"] == "STALE_INACTIVE"
+    assert stale["last_active_days"] >= 300
+
+
+def test_custom_company_sender_email_and_smtp_settings(client):
+    up = client.put("/api/v3/settings", json={
+        "sender_name": "Sami from Sharkstack",
+        "from_email": "sami@sharkstack.io",
+        "reply_to_email": "reply@sharkstack.io",
+        "email_provider": "smtp",
+        "smtp_host": "smtp.gmail.com",
+        "smtp_port": 587,
+        "smtp_user": "sami@sharkstack.io",
+        "smtp_pass": "secret-app-pass-123",
+    })
+    assert up.status_code == 200
+    data = up.json()
+    assert data["from_email"] == "sami@sharkstack.io"
+    assert data["has_smtp_pass"] is True
+    assert data["smtp_pass"] == ""  # Never echo raw password back
+
+    st = client.get("/api/v3/mailer/status").json()
+    assert st["configured"] is True
+    assert st["provider"] == "smtp"
+    assert "sami@sharkstack.io" in st["from_email"]
+    assert st["reply_to_email"] == "reply@sharkstack.io"

@@ -404,32 +404,66 @@ def cancel_pending_sequences(lead_id: int) -> int:
         return cur.rowcount
 
 
-def get_workspace_settings() -> Dict[str, Any]:
+def get_workspace_settings(include_secrets: bool = False) -> Dict[str, Any]:
     with get_conn() as conn:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(workspace_settings)").fetchall()}
+        migrations = [
+            ("sender_name", "TEXT DEFAULT 'Kova GTM'"),
+            ("from_email", "TEXT DEFAULT ''"),
+            ("reply_to_email", "TEXT DEFAULT ''"),
+            ("email_provider", "TEXT DEFAULT 'auto'"),
+            ("smtp_host", "TEXT DEFAULT ''"),
+            ("smtp_port", "INTEGER DEFAULT 587"),
+            ("smtp_user", "TEXT DEFAULT ''"),
+            ("smtp_pass", "TEXT DEFAULT ''"),
+        ]
+        for col_name, col_def in migrations:
+            if col_name not in cols:
+                conn.execute(f"ALTER TABLE workspace_settings ADD COLUMN {col_name} {col_def}")
         row = conn.execute("SELECT * FROM workspace_settings WHERE id = 1").fetchone()
-        if row:
-            return dict(row)
-        now = _now()
-        conn.execute(
-            "INSERT OR IGNORE INTO workspace_settings (id, agency_name, brand_color, booking_url, default_service, updated_at) VALUES (1, 'Kova GTM', '#C85A2B', '', 'Full-Stack Tech & AI Services (Web, Mobile, AI, SEO, Cloud)', ?)",
-            (now,),
-        )
-        row = conn.execute("SELECT * FROM workspace_settings WHERE id = 1").fetchone()
-        return dict(row)
+        if not row:
+            now = _now()
+            conn.execute(
+                "INSERT OR IGNORE INTO workspace_settings (id, agency_name, brand_color, booking_url, default_service, updated_at) VALUES (1, 'Kova GTM', '#C85A2B', '', 'Full-Stack Tech & AI Services (Web, Mobile, AI, SEO, Cloud)', ?)",
+                (now,),
+            )
+            row = conn.execute("SELECT * FROM workspace_settings WHERE id = 1").fetchone()
+    d = dict(row)
+    d["has_smtp_pass"] = bool((d.get("smtp_pass") or "").strip())
+    if not include_secrets:
+        d["smtp_pass"] = ""
+    return d
 
 
 def update_workspace_settings(updates: Dict[str, Any]) -> Dict[str, Any]:
-    cur = get_workspace_settings()
+    cur = get_workspace_settings(include_secrets=True)
     agency = (updates.get("agency_name") or cur["agency_name"]).strip()[:50] or "Kova GTM"
     color = (updates.get("brand_color") or cur["brand_color"]).strip()[:16] or "#C85A2B"
     booking = (updates.get("booking_url") if updates.get("booking_url") is not None else cur["booking_url"]).strip()[:240]
     service = (updates.get("default_service") or cur["default_service"]).strip()[:120]
+    sender_name = (updates.get("sender_name") if updates.get("sender_name") is not None else cur.get("sender_name", agency)).strip()[:60] or agency
+    from_email = (updates.get("from_email") if updates.get("from_email") is not None else cur.get("from_email", "")).strip()[:140]
+    reply_to = (updates.get("reply_to_email") if updates.get("reply_to_email") is not None else cur.get("reply_to_email", "")).strip()[:140]
+    provider = (updates.get("email_provider") or cur.get("email_provider") or "auto").strip().lower()
+    if provider not in ("auto", "resend", "smtp"):
+        provider = "auto"
+    smtp_host = (updates.get("smtp_host") if updates.get("smtp_host") is not None else cur.get("smtp_host", "")).strip()[:120]
+    smtp_port = int(updates.get("smtp_port") or cur.get("smtp_port") or 587)
+    smtp_user = (updates.get("smtp_user") if updates.get("smtp_user") is not None else cur.get("smtp_user", "")).strip()[:140]
+    new_pass = updates.get("smtp_pass")
+    smtp_pass = new_pass.strip()[:140] if (isinstance(new_pass, str) and new_pass.strip()) else (cur.get("smtp_pass") or "")
     with get_conn() as conn:
         conn.execute(
-            "UPDATE workspace_settings SET agency_name=?, brand_color=?, booking_url=?, default_service=?, updated_at=? WHERE id = 1",
-            (agency, color, booking, service, _now()),
+            """
+            UPDATE workspace_settings SET
+                agency_name=?, brand_color=?, booking_url=?, default_service=?,
+                sender_name=?, from_email=?, reply_to_email=?, email_provider=?,
+                smtp_host=?, smtp_port=?, smtp_user=?, smtp_pass=?, updated_at=?
+            WHERE id = 1
+            """,
+            (agency, color, booking, service, sender_name, from_email, reply_to, provider, smtp_host, smtp_port, smtp_user, smtp_pass, _now()),
         )
-    return get_workspace_settings()
+    return get_workspace_settings(include_secrets=False)
 
 
 def get_analytics() -> Dict[str, Any]:

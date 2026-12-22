@@ -1,14 +1,121 @@
+import asyncio
 import html
+import json
 import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
 import httpx
 from fpdf import FPDF
 import auditor as _auditor
+
+PARKED_OR_CLOSED_SIGNATURES = [
+    r"\bdomain\s+(?:is\s+)?for\s+sale\b",
+    r"\bbuy\s+this\s+domain\b",
+    r"\bthis\s+domain\s+(?:has\s+expired|is\s+parked|may\s+be\s+for\s+sale)\b",
+    r"\baccount\s+suspended\b",
+    r"\bpermanently\s+closed\b",
+    r"\bhugedomains\.com\b|\bsedoparking\b|\bgodaddy\.com/domainsearch\b|\bdan\.com\b",
+    r"\bpage\s+not\s+found\b.{0,40}\b404\b",
+]
+
+
+def _extract_stale_days_from_text(text: str) -> Optional[int]:
+    """Detect relative age strings like '45 weeks ago', '14 months ago', '2 years ago'."""
+    if not text:
+        return None
+    ages: List[int] = []
+    for m in re.finditer(r"\b(\d{1,3})\s*(day|week|month|year)s?\s+ago\b", text, re.I):
+        n = int(m.group(1))
+        unit = m.group(2).lower()
+        mult = 1 if unit == "day" else (7 if unit == "week" else (30 if unit == "month" else 365))
+        ages.append(n * mult)
+    return min(ages) if ages else None
+
+
+def _analyze_freshness(
+    body: str,
+    sitemap_text: str,
+    last_mod_header: str,
+    reviews: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Verify whether a business website & social/review footprint is actively operating or stale (>6–12 mo old)."""
+    now = datetime.now(timezone.utc)
+    cur_year = now.year
+    newest_dt: Optional[datetime] = None
+    evidence: List[str] = []
+
+    # 1) Sitemap <lastmod> dates
+    if sitemap_text:
+        for m in re.finditer(r"<lastmod>\s*(\d{4}-\d{2}-\d{2})", sitemap_text, re.I):
+            try:
+                dt = datetime.strptime(m.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                if dt <= now and (newest_dt is None or dt > newest_dt):
+                    newest_dt = dt
+            except Exception:
+                pass
+        if newest_dt:
+            evidence.append(f"Sitemap last updated {newest_dt.strftime('%Y-%m-%d')}")
+
+    # 2) JSON-LD dateModified / datePublished
+    for m in re.finditer(r'"date(?:Modified|Published)"\s*:\s*"(\d{4}-\d{2}-\d{2})', body or "", re.I):
+        try:
+            dt = datetime.strptime(m.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            if dt <= now and (newest_dt is None or dt > newest_dt):
+                newest_dt = dt
+        except Exception:
+            pass
+
+    # 3) Footer copyright years (© 2026 vs © 2019)
+    copy_years = [
+        int(y) for y in re.findall(r"(?:©|&copy;|copyright)\s*(?:\d{4}\s*[-–]\s*)?(20[1-3]\d)", body or "", re.I)
+        if 2010 <= int(y) <= cur_year + 1
+    ]
+    max_copy_year = max(copy_years) if copy_years else None
+    if max_copy_year:
+        evidence.append(f"Copyright © {max_copy_year}")
+
+    # 4) Relative ages in review / social snippets (e.g. '45 weeks ago', '1 year ago')
+    snippet_blob = " ".join(
+        f"{r.get('title','')} {r.get('snippet','')}" for r in (reviews or [])
+    )
+    rel_age_days = _extract_stale_days_from_text(snippet_blob)
+    if rel_age_days is not None:
+        evidence.append(f"Latest public post/review ~{rel_age_days // 7} weeks ago")
+
+    # Compute overall freshness verdict
+    last_active_days: Optional[int] = None
+    if newest_dt is not None:
+        last_active_days = max(0, (now - newest_dt).days)
+    elif rel_age_days is not None:
+        last_active_days = rel_age_days
+
+    # Check stale threshold: > 180 days (~26 weeks) OR copyright older than 2 years with no recent sitemap/posts
+    is_stale = False
+    if last_active_days is not None and last_active_days > 180:
+        is_stale = True
+    elif max_copy_year is not None and max_copy_year <= (cur_year - 2) and (last_active_days is None or last_active_days > 180):
+        is_stale = True
+    elif re.search(r"\bpermanently\s+closed\b|\btemporarily\s+closed\b", snippet_blob, re.I):
+        is_stale = True
+        evidence.append("Closed status detected in public listings")
+
+    if is_stale:
+        status = "STALE_INACTIVE"
+    elif (last_active_days is not None and last_active_days <= 180) or (max_copy_year is not None and max_copy_year >= cur_year - 1):
+        status = "ACTIVE_VERIFIED"
+    else:
+        status = "UNVERIFIED_ACTIVITY"
+
+    return {
+        "activity_status": status,
+        "last_active_days": last_active_days,
+        "copyright_year": max_copy_year,
+        "freshness_evidence": evidence,
+    }
 
 MEDIA_DIR = Path(__file__).resolve().parent.parent / "media"
 AUDITS_DIR = MEDIA_DIR / "audits"
@@ -92,18 +199,23 @@ async def deep_enrich_website(
         "opportunity_score": 50,
         "tier": "WARM",
         "revenue_leak": "$2,500 - $5,000 / mo",
+        "activity_status": "UNVERIFIED_ACTIVITY",
+        "last_active_days": None,
+        "freshness_evidence": [],
+        "pages_crawled": [],
+        "schema_org": {},
     }
 
     body = ""
+    extra_bodies = ""
+    sitemap_text = ""
     headers_str = ""
+    last_mod_header = ""
     if url:
         t0 = time.perf_counter()
+        hdrs = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36"}
         try:
-            async with httpx.AsyncClient(
-                timeout=12.0,
-                follow_redirects=True,
-                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"},
-            ) as client:
+            async with httpx.AsyncClient(timeout=10.0, follow_redirects=True, headers=hdrs) as client:
                 resp = await client.get(url)
                 result["ttfb_ms"] = int((time.perf_counter() - t0) * 1000)
                 result["status_code"] = resp.status_code
@@ -111,12 +223,64 @@ async def deep_enrich_website(
                 result["ssl"] = str(resp.url).startswith("https://")
                 body = resp.text[:250_000]
                 headers_str = " ".join(f"{k}:{v}" for k, v in resp.headers.items()).lower()
+                last_mod_header = resp.headers.get("last-modified", "")
+                if result["reachable"]:
+                    result["pages_crawled"].append("/")
+
+                    # Direct multi-page web scraper: crawl /contact, /about, /sitemap.xml in parallel!
+                    async def _fetch_sub(path: str) -> tuple[str, str]:
+                        try:
+                            r_sub = await client.get(f"{url.rstrip('/')}{path}", timeout=5.5)
+                            if r_sub.status_code < 400:
+                                return path, r_sub.text[:80_000]
+                        except Exception:
+                            pass
+                        return path, ""
+
+                    sub_results = await asyncio.gather(
+                        _fetch_sub("/contact"),
+                        _fetch_sub("/contact-us"),
+                        _fetch_sub("/about"),
+                        _fetch_sub("/sitemap.xml"),
+                    )
+                    for path, txt in sub_results:
+                        if not txt:
+                            continue
+                        result["pages_crawled"].append(path)
+                        if path == "/sitemap.xml":
+                            sitemap_text = txt
+                        else:
+                            extra_bodies += "\n" + txt
         except Exception as exc:
             result["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
 
+    # Detect broken / unreachable / parked / permanently closed websites IMMEDIATELY!
+    is_parked_or_closed = False
+    if body:
+        for pat in PARKED_OR_CLOSED_SIGNATURES:
+            if re.search(pat, body[:12000], re.I):
+                is_parked_or_closed = True
+                break
+    is_dead_site = (not result["reachable"]) or (len((body or "").strip()) < 300) or is_parked_or_closed
+
+    if is_dead_site:
+        result["activity_status"] = "DEAD_OR_UNREACHABLE"
+        result["opportunity_score"] = 10
+        result["tier"] = "DISQUALIFIED"
+        result["revenue_leak"] = "N/A (Dead / Broken Site)"
+        reason = (
+            "Parked / domain-for-sale or closed page detected" if is_parked_or_closed
+            else (f"HTTP {result['status_code']}" if result["status_code"] >= 400 else result.get("error") or "Website unreachable or empty")
+        )
+        result["gaps"] = [f"DISQUALIFIED: Website is broken, unreachable, or closed ({reason}). Do not pitch as HOT."]
+        result["ai_summary"] = f"Disqualified automatically: {domain or website} could not be verified as an active business ({reason})."
+        return result
+
     socials_on_site: Dict[str, str] = {}
+    all_html = body + "\n" + extra_bodies
     if body:
         low = body.lower()
+        low_all = all_html.lower()
         m_title = re.search(r"<title[^>]*>(.*?)</title>", body, re.I | re.S)
         if m_title:
             result["title"] = html.unescape(re.sub(r"\s+", " ", m_title.group(1))).strip()[:140]
@@ -132,6 +296,24 @@ async def deep_enrich_website(
         result["mobile_viewport"] = 'name="viewport"' in low or "name='viewport'" in low
         result["has_og_tags"] = 'property="og:' in low or "property='og:" in low
 
+        # Extract Schema.org JSON-LD LocalBusiness data directly from HTML
+        for m_ld in re.finditer(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', body, re.I | re.S):
+            try:
+                ld = json.loads(m_ld.group(1).strip())
+                items = ld if isinstance(ld, list) else (ld.get("@graph", [ld]) if isinstance(ld, dict) else [])
+                for it in items:
+                    if isinstance(it, dict) and any(t in str(it.get("@type", "")) for t in ("LocalBusiness", "Organization", "Dentist", "Medical", "Store", "Service")):
+                        if it.get("telephone"):
+                            result["schema_org"]["telephone"] = str(it["telephone"])[:30]
+                        if it.get("email"):
+                            result["schema_org"]["email"] = str(it["email"])[:80]
+                        if isinstance(it.get("aggregateRating"), dict):
+                            result["schema_org"]["rating"] = it["aggregateRating"].get("ratingValue")
+                            result["schema_org"]["review_count"] = it["aggregateRating"].get("reviewCount")
+                        break
+            except Exception:
+                pass
+
         for name, patterns in AD_PIXELS.items():
             if any(re.search(p, body, re.I) for p in patterns):
                 result["ad_pixels"].append(name)
@@ -141,19 +323,23 @@ async def deep_enrich_website(
             if any(re.search(p, combined, re.I) for p in patterns):
                 result["tech_stack"].append(name)
 
-        result["has_chat_widget"] = any(sig in low for sig in CHAT_SIGS)
-        result["has_booking_link"] = any(sig in low for sig in BOOKING_SIGS)
-        result["has_whatsapp"] = any(sig in low for sig in WHATSAPP_SIGS)
+        result["has_chat_widget"] = any(sig in low_all for sig in CHAT_SIGS)
+        result["has_booking_link"] = any(sig in low_all for sig in BOOKING_SIGS)
+        result["has_whatsapp"] = any(sig in low_all for sig in WHATSAPP_SIGS)
 
-        emails = sorted(set(re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", body)))
-        emails = [e for e in emails if not any(bad in e.lower() for bad in ("example.com", "sentry", "wixpress", ".png", ".jpg", ".svg"))]
-        result["emails_found"] = emails[:5]
+        mailto_emails = re.findall(r"mailto:([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})", all_html, re.I)
+        regex_emails = re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", all_html)
+        emails = sorted(set(mailto_emails + regex_emails + ([result["schema_org"]["email"]] if result["schema_org"].get("email") else [])))
+        emails = [e for e in emails if not any(bad in e.lower() for bad in ("example.com", "sentry", "wixpress", "wordpress", ".png", ".jpg", ".svg", ".webp", "yourdomain"))]
+        result["emails_found"] = emails[:6]
 
-        phones = sorted(set(re.findall(r"(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}", body)))
-        result["phones_found"] = phones[:4]
+        tel_phones = re.findall(r"tel:([+0-9()\-\s]{7,20})", all_html, re.I)
+        regex_phones = re.findall(r"(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}", all_html)
+        phones = sorted(set([p.strip() for p in tel_phones] + regex_phones + ([result["schema_org"]["telephone"]] if result["schema_org"].get("telephone") else [])))
+        result["phones_found"] = [p for p in phones if len(re.sub(r"\D", "", p)) >= 10][:5]
 
         for platform, pat in _auditor.SOCIAL_PATTERNS.items():
-            m = re.search(pat, body, flags=re.I)
+            m = re.search(pat, all_html, flags=re.I)
             if m:
                 socials_on_site[platform] = m.group(0).rstrip('"\',)')
 
@@ -224,6 +410,23 @@ async def deep_enrich_website(
         score += 5
     if not gaps:
         gaps.append("Strong baseline stack — pitch advanced AI voice qualification & CRM reactivation")
+
+    # Freshness & Activity Check (catches 40-50+ week stale/inactive businesses!)
+    fresh = _analyze_freshness(all_html, sitemap_text, last_mod_header, result["reviews_found"])
+    result["activity_status"] = fresh["activity_status"]
+    result["last_active_days"] = fresh["last_active_days"]
+    result["copyright_year"] = fresh["copyright_year"]
+    result["freshness_evidence"] = fresh["freshness_evidence"]
+
+    if result["activity_status"] == "STALE_INACTIVE":
+        age_txt = f" (~{result['last_active_days'] // 7} weeks old)" if result["last_active_days"] else ""
+        gaps.insert(0, f"STALE / INACTIVE BUSINESS{age_txt}: Website or social posts appear >6-12 months old — downgraded from HOT.")
+        score = min(35, max(20, score - 45))
+        result["gaps"] = gaps
+        result["opportunity_score"] = score
+        result["tier"] = "STALE"
+        result["revenue_leak"] = "Verify Active First"
+        return result
 
     score = min(98, max(35, score))
     result["gaps"] = gaps

@@ -91,11 +91,54 @@ async def _tavily_search(query: str, max_results: int = 5) -> List[Dict[str, Any
     return []
 
 
-async def discover_leads(niche: str, location: str, limit: int = 10) -> Dict[str, Any]:
+async def _direct_ddg_scrape(query: str, max_results: int = 12) -> List[Dict[str, Any]]:
+    """Direct zero-API Python web scraper using DuckDuckGo HTML search."""
+    from urllib.parse import parse_qs, unquote
+    results: List[Dict[str, Any]] = []
+    try:
+        async with httpx.AsyncClient(
+            timeout=12.0,
+            follow_redirects=True,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        ) as client:
+            r = await client.post("https://html.duckduckgo.com/html/", data={"q": query})
+            if r.status_code != 200:
+                return []
+            body = r.text
+            blocks = re.findall(
+                r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>.*?(?:<a[^>]+class="result__snippet"[^>]*>(.*?)</a>|<div[^>]+class="result__snippet"[^>]*>(.*?)</div>)?',
+                body,
+                flags=re.I | re.S,
+            )
+            for raw_href, raw_title, snip1, snip2 in blocks[:max_results]:
+                href = html.unescape(raw_href)
+                if "uddg=" in href:
+                    qs = parse_qs(urlparse(href).query)
+                    href = unquote(qs.get("uddg", [href])[0])
+                if not href.startswith(("http://", "https://")):
+                    continue
+                title = html.unescape(re.sub(r"<[^>]+>", "", raw_title)).strip()
+                snippet = html.unescape(re.sub(r"<[^>]+>", "", snip1 or snip2 or "")).strip()
+                results.append({"url": href, "title": title, "content": snippet, "source": "direct_scraper"})
+    except Exception:
+        pass
+    return results
+
+
+async def discover_leads(
+    niche: str,
+    location: str,
+    limit: int = 10,
+    mode: str = "hybrid",
+) -> Dict[str, Any]:
     """
-    Free area lead discovery (supports 1 to 1,000 leads):
-    1) Uses multi-angle concurrent Tavily web searches for real US/UK/UAE/PK/global businesses.
-    2) Filters out directory/aggregator pages and deduplicates by domain.
+    Hybrid & Direct Web Scraper lead discovery (supports 1 to 1,000 leads):
+    - mode='scrape_only': 100% Direct Python Web Scraper (zero paid search APIs).
+    - mode='hybrid': Runs Direct Python Web Scraper + Tavily in parallel for maximum real business coverage.
+    - Automatically filters out directories, aggregators, and permanently-closed businesses.
     """
     import asyncio as _asyncio
 
@@ -157,10 +200,12 @@ async def discover_leads(niche: str, location: str, limit: int = 10) -> Dict[str
     for start in range(0, len(selected_queries), batch_size):
         batch = selected_queries[start:start + batch_size]
         before_count = len(found)
-        batch_results = await _asyncio.gather(
-            *[_tavily_search(q, max_results=per_query_max) for q in batch],
-            return_exceptions=True,
-        )
+        tasks = []
+        for q in batch:
+            tasks.append(_direct_ddg_scrape(q, max_results=per_query_max))
+            if mode != "scrape_only":
+                tasks.append(_tavily_search(q, max_results=per_query_max))
+        batch_results = await _asyncio.gather(*tasks, return_exceptions=True)
         for results in batch_results:
             if not isinstance(results, list):
                 continue
@@ -177,6 +222,9 @@ async def discover_leads(niche: str, location: str, limit: int = 10) -> Dict[str
                 title = html.unescape(item.get("title", "")).strip()
                 name = _clean_company_name(title, domain)
                 snippet = html.unescape(item.get("content", "")).strip()
+                # Skip businesses explicitly marked permanently closed in search snippet
+                if re.search(r"\bpermanently\s+closed\b|\bout\s+of\s+business\b|\bdomain\s+(?:is\s+)?for\s+sale\b", f"{title} {snippet}", re.I):
+                    continue
 
                 found[domain] = {
                     "company": name[:80],

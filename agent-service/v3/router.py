@@ -36,6 +36,22 @@ router = APIRouter(prefix="/api/v3", tags=["AI GTM Engine v3"])
 db.init_db()
 init_telemetry_table()
 
+
+def _auto_seed_if_empty_prod() -> None:
+    """Prevent empty 0-lead screens after ephemeral Render restarts (skipped during pytest)."""
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return
+    try:
+        if not db.list_leads():
+            import asyncio
+            try:
+                loop = asyncio.get_running_loop()
+                loop.create_task(api_seed_demo())
+            except RuntimeError:
+                pass
+    except Exception:
+        pass
+
 # Lightweight sliding-window IP rate limiter to protect LLM/TTS quota on public endpoints
 _RATE_BUCKETS: Dict[str, deque] = defaultdict(deque)
 
@@ -90,6 +106,18 @@ class WorkspaceSettingsIn(BaseModel):
     brand_color: Optional[str] = None
     booking_url: Optional[str] = None
     default_service: Optional[str] = None
+    sender_name: Optional[str] = None
+    from_email: Optional[str] = None
+    reply_to_email: Optional[str] = None
+    email_provider: Optional[str] = None
+    smtp_host: Optional[str] = None
+    smtp_port: Optional[int] = None
+    smtp_user: Optional[str] = None
+    smtp_pass: Optional[str] = None
+
+
+class TestEmailIn(BaseModel):
+    to_email: str
 
 
 class BatchAuditIn(BaseModel):
@@ -129,6 +157,7 @@ class LiveVoiceTurnIn(BaseModel):
     user_speech: str = ""
     history: List[Dict[str, str]] = Field(default_factory=list)
     is_opening: bool = False
+    skip_tts: bool = False
 
 
 class LiveVoiceSaveIn(BaseModel):
@@ -223,6 +252,20 @@ async def api_get_settings():
 @router.put("/settings")
 async def api_update_settings(payload: WorkspaceSettingsIn):
     return db.update_workspace_settings(payload.model_dump(exclude_none=True))
+
+
+@router.post("/mailer/test")
+async def api_test_mailer(payload: TestEmailIn):
+    """Send a quick test email using the active Sender Email / SMTP / Resend settings."""
+    try:
+        res = await send_outreach_email(
+            to_email=payload.to_email.strip(),
+            subject="Kova GTM — Sender Email Connection Verified",
+            body="Your Kova GTM outbound sender configuration is live and working properly.",
+        )
+        return res
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/seed-demo")
@@ -666,8 +709,10 @@ async def api_stream_discover(
     limit: int = Query(10, ge=1, le=1000),
     auto_audit: bool = Query(True),
     auto_sequence: bool = Query(False),
+    mode: str = Query("hybrid"),
+    exclude_stale: bool = Query(True),
 ):
-    """Optimized Autonomous Lead Discovery (from v2) + CRM auto-save + optional batch deep audit & sequence."""
+    """Hybrid Direct Web Scraper + AI Lead Discovery with dead-site & stale-activity (>6-12 mo) filtering."""
     async def event_gen():
         def sse(step: str, msg: str, data: Any = None):
             payload = {"step": step, "message": msg}
@@ -675,20 +720,22 @@ async def api_stream_discover(
                 payload["data"] = data
             return f"data: {json.dumps(payload)}\n\n"
 
-        yield sse("search", f"Hunting live {niche} businesses in {location} (limit {limit})...")
+        mode_label = "Direct Python Web Scraper (Zero Paid API)" if mode == "scrape_only" else "Hybrid (Direct Web Scraper + AI Search)"
+        yield sse("search", f"[{mode_label}] Hunting live {niche} businesses in {location} (limit {limit})...")
         try:
-            disc = await _auditor.discover_leads(niche=niche, location=location, limit=limit)
+            disc = await _auditor.discover_leads(niche=niche, location=location, limit=limit, mode=mode)
             raw_leads = disc.get("leads") or []
         except Exception as exc:
             yield sse("error", f"Discovery failed: {type(exc).__name__}: {exc}")
             return
 
         if not raw_leads:
-            yield sse("done", "No new businesses returned. Try a broader city or niche.", {"leads": []})
+            yield sse("done", "No new businesses returned. Try a broader state/city or niche.", {"leads": []})
             return
 
-        yield sse("found", f"Found {len(raw_leads)} real businesses. Importing into CRM & deduplicating...")
+        yield sse("found", f"Found {len(raw_leads)} candidate businesses. Crawling & verifying live activity...")
         saved_leads: List[Dict[str, Any]] = []
+        skipped_dead = 0
         for idx, item in enumerate(raw_leads, 1):
             domain = clean_domain(item.get("website") or item.get("domain", ""))
             existing = db.find_lead_by_domain(domain) if domain else None
@@ -708,7 +755,7 @@ async def api_stream_discover(
                 yield sse("import", f"[{idx}/{len(raw_leads)}] Saved {lead['company']} ({domain}) to CRM.")
 
             if auto_audit:
-                yield sse("audit", f"[{idx}/{len(raw_leads)}] Deep auditing {lead['company']} (pixels, chat, speed, PDF)...")
+                yield sse("audit", f"[{idx}/{len(raw_leads)}] Multi-page crawling {lead['company']} (/, /contact, /about, /sitemap.xml)...")
                 try:
                     enr = await deep_enrich_website(
                         lead.get("website", ""),
@@ -716,6 +763,13 @@ async def api_stream_discover(
                         niche=niche,
                         location=location,
                     )
+                    if exclude_stale and enr.get("tier") in ("DISQUALIFIED", "STALE"):
+                        skipped_dead += 1
+                        if not existing:
+                            db.delete_lead(lead["id"])
+                        yield sse("audit_warn", f"   ⛔ Skipped {lead['company']} — {enr.get('tier')} ({enr.get('activity_status')})")
+                        continue
+
                     enr["buying_triggers"] = await detect_buying_triggers(lead, enr)
                     enr["site_context"] = await scrape_site_context(lead.get("website", ""))
                     pdf_url = generate_audit_pdf(lead, enr)
@@ -734,7 +788,7 @@ async def api_stream_discover(
                     if not lead.get("phone") and enr.get("phones_found"):
                         upd["phone"] = enr["phones_found"][0]
                     lead = db.update_lead(lead["id"], upd)
-                    yield sse("audited", f"   → {lead['company']}: {lead['score']}/100 ({lead['tier']}) • Phone: {lead.get('phone') or 'N/A'} • PDF Ready", {"lead": lead})
+                    yield sse("audited", f"   → {lead['company']}: {lead['score']}/100 ({lead['tier']} · {enr.get('activity_status')}) • {len(enr.get('pages_crawled') or [])} pages crawled", {"lead": lead})
                 except Exception as exc:
                     yield sse("audit_warn", f"   → Audit skipped for {lead['company']}: {type(exc).__name__}")
 
@@ -749,7 +803,8 @@ async def api_stream_discover(
 
             saved_leads.append(lead)
 
-        yield sse("done", f"Auto-Discovery complete! {len(saved_leads)} leads ready in your CRM.", {"leads": saved_leads})
+        skip_note = f" ({skipped_dead} dead/stale businesses auto-filtered out!)" if skipped_dead else ""
+        yield sse("done", f"Discovery complete! {len(saved_leads)} verified active leads ready{skip_note}", {"leads": saved_leads})
 
     return StreamingResponse(event_gen(), media_type="text/event-stream")
 
@@ -893,18 +948,21 @@ async def api_live_voice_turn(payload: LiveVoiceTurnIn, request: Request):
     else:
         messages.append({"role": "user", "content": payload.user_speech[:500]})
 
+    t0 = time.perf_counter()
     reply_text = ""
     api_key = os.getenv("GROQ_API_KEY", "").strip()
+    # Use Groq's ultra-low-latency llama-3.1-8b-instant (~180ms) for natural real-time phone voice turns!
+    voice_model = os.getenv("GROQ_VOICE_MODEL", "llama-3.1-8b-instant")
     if api_key and "your_" not in api_key.lower():
         try:
-            async with httpx.AsyncClient(timeout=18.0) as client:
+            async with httpx.AsyncClient(timeout=8.0) as client:
                 r = await client.post(
                     "https://api.groq.com/openai/v1/chat/completions",
                     headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
                     json={
-                        "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
-                        "temperature": 0.55,
-                        "max_tokens": 110,
+                        "model": voice_model,
+                        "temperature": 0.5,
+                        "max_tokens": 75,
                         "messages": messages,
                     },
                 )
@@ -922,22 +980,29 @@ async def api_live_voice_turn(payload: LiveVoiceTurnIn, request: Request):
     # Clean any stray markdown symbols before TTS
     clean_speech = reply_text.replace("*", "").replace("#", "").replace("`", "").strip()
 
-    # Synthesize natural neural MP3 directly into memory (base64) for instant browser playback
+    # Fast neural MP3 synthesis (skipped if client uses instant browser SpeechSynthesis, capped at 3.5s)
     audio_b64 = ""
-    try:
-        comm = edge_tts.Communicate(clean_speech, voice=payload.voice or "en-US-AndrewNeural")
-        chunks = bytearray()
-        async for chunk in comm.stream():
-            if chunk["type"] == "audio":
-                chunks.extend(chunk["data"])
-        audio_b64 = base64.b64encode(bytes(chunks)).decode("ascii")
-    except Exception:
-        audio_b64 = ""
+    if not payload.skip_tts:
+        import asyncio as _asyncio
+        try:
+            async def _synth() -> bytes:
+                comm = edge_tts.Communicate(clean_speech, voice=payload.voice or "en-US-AndrewNeural", rate="+6%")
+                chunks = bytearray()
+                async for chunk in comm.stream():
+                    if chunk["type"] == "audio":
+                        chunks.extend(chunk["data"])
+                return bytes(chunks)
+
+            raw_mp3 = await _asyncio.wait_for(_synth(), timeout=3.5)
+            audio_b64 = base64.b64encode(raw_mp3).decode("ascii")
+        except Exception:
+            audio_b64 = ""
 
     return {
         "reply": clean_speech,
         "audio_base64": audio_b64,
         "voice": payload.voice,
+        "latency_ms": int((time.perf_counter() - t0) * 1000),
     }
 
 
