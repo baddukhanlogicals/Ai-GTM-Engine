@@ -312,3 +312,90 @@ def test_custom_company_sender_email_and_smtp_settings(client):
     assert st["provider"] == "smtp"
     assert "sami@sharkstack.io" in st["from_email"]
     assert st["reply_to_email"] == "reply@sharkstack.io"
+
+
+def test_email_hygiene_ranks_decision_maker_above_role_and_blocks_junk():
+    from v3 import enricher
+
+    pool = [
+        "noreply@acmedental.com",
+        "user@mailinator.com",
+        "bug@sentry.io",
+        "info@acmedental.com",
+        "dr.sarah@acmedental.com",
+        "acmedental@gmail.com",
+    ]
+    ranked, etype = enricher.clean_and_rank_emails(pool, "acmedental.com")
+    assert etype == "DECISION_MAKER_CORP"
+    assert ranked[0] == "dr.sarah@acmedental.com"
+    assert ranked[1] == "info@acmedental.com"
+    assert "noreply@acmedental.com" not in ranked
+    assert "user@mailinator.com" not in ranked
+    assert "bug@sentry.io" not in ranked
+
+
+def test_decision_maker_extraction_and_social_junk_filter():
+    from v3 import enricher
+
+    dm1 = enricher.extract_decision_maker_from_html(
+        "<div>Meet Our Team: Dr. Michael Torres, DDS leads our cosmetic practice.</div>", {}
+    )
+    assert dm1["name"] == "Dr. Michael Torres"
+    assert "DDS" in dm1["role"]
+
+    dm2 = enricher.extract_decision_maker_from_html(
+        "<p>Marcus Vance — Founder & CEO of Helios Solar</p>", {}
+    )
+    assert dm2["name"] == "Marcus Vance"
+    assert "Founder" in dm2["role"]
+
+    assert auditor.is_valid_social_url("https://facebook.com/wix") is False
+    assert auditor.is_valid_social_url("https://twitter.com/intent/tweet") is False
+    assert auditor.is_valid_social_url("https://instagram.com/luminadentalaustin") is True
+
+
+def test_uncontactable_lead_without_email_or_phone_never_marked_hot(monkeypatch):
+    import asyncio
+    import httpx
+    from v3 import enricher
+
+    html_no_contact = (
+        "<html><head><title>Austin Dental Studio</title><meta name='viewport' content='width=device-width'></head>"
+        "<body><h1>Cosmetic Dentistry in Austin TX</h1><p>" + ("Great dental implants and whitening. " * 25) + "</p>"
+        "<footer>Copyright 2026 Austin Dental Studio</footer></body></html>"
+    )
+
+    class FakeResp:
+        status_code = 200
+        text = html_no_contact
+        headers = {}
+        url = "https://nocontactdental.example"
+
+    class FakeClient:
+        def __init__(self, *a, **kw): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): pass
+        async def get(self, url, **kw): return FakeResp()
+
+    async def fake_fp(*a, **kw): return {"reviews_found": [], "linkedin_mentions": [], "discovered_socials": {}}
+    async def fake_ai(*a, **kw): return {}
+    async def fake_mx(dom): return False
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(auditor, "search_footprint", fake_fp)
+    monkeypatch.setattr(auditor, "build_ai_opportunity_audit", fake_ai)
+    monkeypatch.setattr(enricher, "verify_domain_mx", fake_mx)
+
+    res = asyncio.run(enricher.deep_enrich_website("https://nocontactdental.example", "Austin Dental Studio", "Dental Clinics", "Austin, TX"))
+    assert res["tier"] != "HOT"
+    assert res["opportunity_score"] <= 58
+    assert res["qualification_breakdown"]["verdict"] == "NEEDS_CONTACT_ENRICHMENT"
+
+
+def test_defensible_niche_roi_math():
+    from v3 import enricher
+
+    solar_roi = enricher.estimate_defensible_roi("Solar Installers", has_paid_ads=True, review_count=3, missing_chat=True, missing_booking=True)
+    medspa_roi = enricher.estimate_defensible_roi("Med Spas", has_paid_ads=False, review_count=0, missing_chat=True, missing_booking=False)
+    assert solar_roi["avg_ticket_usd"] > medspa_roi["avg_ticket_usd"]
+    assert "uncaptured after-hours inquiries/mo" in solar_roi["roi_formula"]

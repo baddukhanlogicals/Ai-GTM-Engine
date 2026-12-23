@@ -410,6 +410,11 @@ async def api_lead_autopilot(lead_id: int):
         updates["email"] = enr["emails_found"][0]
     if not lead.get("phone") and enr.get("phones_found"):
         updates["phone"] = enr["phones_found"][0]
+    dm = enr.get("decision_maker") or {}
+    if not lead.get("contact_name") and dm.get("name"):
+        updates["contact_name"] = dm["name"]
+    if not lead.get("role") and dm.get("role"):
+        updates["role"] = dm["role"]
 
     try:
         pitch = await generate_personalized_pitch(lead, enr)
@@ -500,6 +505,11 @@ async def api_batch_audit(payload: BatchAuditIn = BatchAuditIn()):
                     upd["email"] = enr["emails_found"][0]
                 if not lead.get("phone") and enr.get("phones_found"):
                     upd["phone"] = enr["phones_found"][0]
+                dm = enr.get("decision_maker") or {}
+                if not lead.get("contact_name") and dm.get("name"):
+                    upd["contact_name"] = dm["name"]
+                if not lead.get("role") and dm.get("role"):
+                    upd["role"] = dm["role"]
                 return db.update_lead(lead["id"], upd)
             except Exception:
                 return lead
@@ -536,6 +546,11 @@ async def api_deep_audit(lead_id: int):
         updates["email"] = enrichment["emails_found"][0]
     if not lead.get("phone") and enrichment.get("phones_found"):
         updates["phone"] = enrichment["phones_found"][0]
+    dm = enrichment.get("decision_maker") or {}
+    if not lead.get("contact_name") and dm.get("name"):
+        updates["contact_name"] = dm["name"]
+    if not lead.get("role") and dm.get("role"):
+        updates["role"] = dm["role"]
     if (lead.get("company") or "").strip().lower() in _auditor.GENERIC_TITLES and enrichment.get("site_name"):
         updates["company"] = enrichment["site_name"]
     if lead.get("stage") == "NEW":
@@ -861,6 +876,10 @@ async def api_stream_pipeline(
             updates["email"] = enrichment["emails_found"][0]
         if not phone and enrichment.get("phones_found"):
             updates["phone"] = enrichment["phones_found"][0]
+        dm = enrichment.get("decision_maker") or {}
+        if not contact_name and dm.get("name"):
+            updates["contact_name"] = dm["name"]
+            updates["role"] = dm.get("role", "")
         lead = db.update_lead(lead_id, updates)
         yield sse("audited", f"Audit complete: {updates['score']}/100 ({updates['tier']}) • PDF ready.", {"pdf_url": pdf_url, "score": updates["score"], "tier": updates["tier"]})
 

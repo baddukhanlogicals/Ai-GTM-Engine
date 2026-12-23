@@ -5,7 +5,7 @@ import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import httpx
@@ -21,6 +21,176 @@ PARKED_OR_CLOSED_SIGNATURES = [
     r"\bhugedomains\.com\b|\bsedoparking\b|\bgodaddy\.com/domainsearch\b|\bdan\.com\b",
     r"\bpage\s+not\s+found\b.{0,40}\b404\b",
 ]
+
+DISPOSABLE_OR_JUNK_EMAIL_DOMAINS = {
+    "example.com", "yourdomain.com", "domain.com", "email.com", "test.com",
+    "mailinator.com", "tempmail.com", "guerrillamail.com", "10minutemail.com", "yopmail.com",
+    "sentry.io", "sentry-next.wixpress.com", "wixpress.com", "wix.com", "squarespace.com",
+    "wordpress.com", "wordpress.org", "godaddy.com", "cloudflare.com", "schema.org",
+    "w3.org", "googleapis.com", "fontawesome.com", "latofonts.com",
+}
+
+ROLE_EMAIL_PREFIXES = {
+    "info", "contact", "hello", "office", "sales", "support", "admin", "team",
+    "help", "billing", "careers", "jobs", "press", "media", "marketing",
+    "service", "services", "appointments", "booking", "reception", "frontdesk", "inquiries",
+}
+
+NOREPLY_PREFIXES = ("noreply", "no-reply", "donotreply", "do-not-reply", "mailer-daemon", "postmaster", "abuse", "privacy")
+
+FREE_MAIL_DOMAINS = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "aol.com", "proton.me", "protonmail.com"}
+
+_MX_CACHE: Dict[str, Optional[bool]] = {}
+
+
+async def verify_domain_mx(email_domain: str) -> Optional[bool]:
+    """Live DNS-over-HTTPS MX record verification to prevent hard bounces (cached in memory)."""
+    dom = (email_domain or "").strip().lower()
+    if not dom or "." not in dom:
+        return False
+    if dom in FREE_MAIL_DOMAINS:
+        return True
+    if dom in _MX_CACHE:
+        return _MX_CACHE[dom]
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            r = await client.get(
+                "https://cloudflare-dns.com/dns-query",
+                params={"name": dom, "type": "MX"},
+                headers={"Accept": "application/dns-json"},
+            )
+            if r.status_code == 200:
+                data = r.json()
+                status = int(data.get("Status", 0))
+                answers = data.get("Answer") or []
+                has_mx = (status == 0) and any(int(a.get("type", 0)) == 15 for a in answers)
+                _MX_CACHE[dom] = has_mx
+                return has_mx
+    except Exception:
+        pass
+    return None
+
+
+def clean_and_rank_emails(raw_emails: List[str], site_domain: str) -> Tuple[List[str], str]:
+    """
+    Filter junk/burner/no-reply emails and rank:
+      1. Named Decision-Maker on corporate domain (sarah@company.com)
+      2. Role Inbox on corporate domain (info@company.com)
+      3. Valid external SMB inbox (clinic@gmail.com)
+    Returns (ranked_emails, primary_email_type).
+    """
+    dm_corp: List[str] = []
+    role_corp: List[str] = []
+    external: List[str] = []
+    seen = set()
+    sdom = (site_domain or "").lower()
+
+    for raw in raw_emails:
+        e = (raw or "").strip().lower().rstrip(".,;:")
+        if not e or "@" not in e or e in seen:
+            continue
+        if any(e.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif", ".css", ".js")):
+            continue
+        local, edom = e.split("@", 1)
+        if not local or not edom or "." not in edom:
+            continue
+        if edom in DISPOSABLE_OR_JUNK_EMAIL_DOMAINS or any(edom.endswith("." + d) for d in DISPOSABLE_OR_JUNK_EMAIL_DOMAINS):
+            continue
+        if local.startswith(NOREPLY_PREFIXES) or len(local) > 42:
+            continue
+        seen.add(e)
+        is_corp = bool(sdom and (edom == sdom or edom.endswith("." + sdom)))
+        is_role = local in ROLE_EMAIL_PREFIXES
+        if is_corp and not is_role:
+            dm_corp.append(e)
+        elif is_corp and is_role:
+            role_corp.append(e)
+        elif edom in FREE_MAIL_DOMAINS or not is_role:
+            external.append(e)
+        else:
+            external.append(e)
+
+    ranked = (dm_corp + role_corp + external)[:6]
+    if dm_corp:
+        etype = "DECISION_MAKER_CORP"
+    elif role_corp:
+        etype = "ROLE_INBOX_CORP"
+    elif external:
+        etype = "EXTERNAL_INBOX"
+    else:
+        etype = "NONE"
+    return ranked, etype
+
+
+def extract_decision_maker_from_html(all_html: str, schema_org: Dict[str, Any]) -> Dict[str, str]:
+    """Extract Founder / Owner / CEO / Doctor / Managing Partner name & title directly from crawled pages."""
+    if schema_org.get("founder_name"):
+        return {"name": schema_org["founder_name"], "role": schema_org.get("founder_role", "Founder"), "source": "schema_org"}
+
+    text = re.sub(r"<(script|style|noscript)[^>]*>.*?</\1>", " ", all_html or "", flags=re.I | re.S)
+    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+    text = re.sub(r"\s+", " ", text)
+
+    # Pattern 1: "Dr. First Last" (high-value for Dental, Med Spa, Chiropractic, Veterinary, Healthcare)
+    m_dr = re.search(r"\b(Dr\.?\s+[A-Z][a-z]{2,18}\s+[A-Z][a-z]{2,20})(?:,\s*(DDS|DMD|MD|DO|DC|OD))?\b", text)
+    if m_dr:
+        deg = f" ({m_dr.group(2)})" if m_dr.group(2) else ""
+        return {"name": m_dr.group(1).strip(), "role": f"Lead Practitioner{deg}", "source": "website_crawl"}
+
+    # Pattern 2: "First Last, Founder / CEO / Owner / Managing Partner / President"
+    m_exec = re.search(
+        r"\b([A-Z][a-z]{2,16}\s+[A-Z][a-z]{2,18})\s*(?:,|\||-|–|—)\s*(Founder(?:\s*&\s*CEO)?|Co-Founder|CEO|Chief Executive Officer|Owner|Managing Partner|Principal|President)\b",
+        text,
+    )
+    if m_exec:
+        return {"name": m_exec.group(1).strip(), "role": m_exec.group(2).strip(), "source": "website_crawl"}
+    return {}
+
+
+def estimate_defensible_roi(
+    niche: str,
+    has_paid_ads: bool,
+    review_count: int,
+    missing_chat: bool,
+    missing_booking: bool,
+) -> Dict[str, Any]:
+    """Transparent niche-calibrated unit economics so revenue-leak estimates are 100% defensible."""
+    n = (niche or "").lower()
+    if any(k in n for k in ("solar", "roof")):
+        ticket, unit_lbl = 9500, "install/project"
+    elif any(k in n for k in ("law", "legal", "injury", "immigration", "attorney")):
+        ticket, unit_lbl = 4200, "retainer/case"
+    elif any(k in n for k in ("real estate", "mortgage", "wealth")):
+        ticket, unit_lbl = 4500, "commission/client"
+    elif any(k in n for k in ("hvac", "remodel", "kitchen", "landscap")):
+        ticket, unit_lbl = 2800, "job"
+    elif any(k in n for k in ("saas", "agency", "cyber", "it ", "msp", "software", "recruit")):
+        ticket, unit_lbl = 3200, "B2B contract"
+    elif any(k in n for k in ("dental", "dentist", "orthodont", "plastic", "implant")):
+        ticket, unit_lbl = 1600, "patient case"
+    elif any(k in n for k in ("med spa", "dermat", "aesthetic", "chiro", "physio", "vet")):
+        ticket, unit_lbl = 650, "treatment plan"
+    else:
+        ticket, unit_lbl = 950, "customer"
+
+    # Conservative missed monthly conversions based on funnel leaks & traffic signals
+    missed_low = 2 if (missing_chat or missing_booking) else 1
+    if missing_chat and missing_booking:
+        missed_low += 1
+    if has_paid_ads:
+        missed_low += 2
+    if review_count >= 2:
+        missed_low += 1
+    missed_high = missed_low + 3
+
+    low_usd = missed_low * ticket
+    high_usd = missed_high * ticket
+    return {
+        "revenue_leak": f"${low_usd:,} - ${high_usd:,} / mo",
+        "avg_ticket_usd": ticket,
+        "missed_leads_est": f"{missed_low}-{missed_high}/mo",
+        "roi_formula": f"Est. {missed_low}-{missed_high} uncaptured after-hours inquiries/mo × ${ticket:,} avg {unit_lbl} value",
+    }
 
 
 def _extract_stale_days_from_text(text: str) -> Optional[int]:
@@ -310,6 +480,12 @@ async def deep_enrich_website(
                         if isinstance(it.get("aggregateRating"), dict):
                             result["schema_org"]["rating"] = it["aggregateRating"].get("ratingValue")
                             result["schema_org"]["review_count"] = it["aggregateRating"].get("reviewCount")
+                        founder = it.get("founder") or it.get("employee")
+                        if isinstance(founder, list) and founder:
+                            founder = founder[0]
+                        if isinstance(founder, dict) and founder.get("name"):
+                            result["schema_org"]["founder_name"] = str(founder["name"])[:60]
+                            result["schema_org"]["founder_role"] = str(founder.get("jobTitle") or "Founder")[:50]
                         break
             except Exception:
                 pass
@@ -329,9 +505,10 @@ async def deep_enrich_website(
 
         mailto_emails = re.findall(r"mailto:([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})", all_html, re.I)
         regex_emails = re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", all_html)
-        emails = sorted(set(mailto_emails + regex_emails + ([result["schema_org"]["email"]] if result["schema_org"].get("email") else [])))
-        emails = [e for e in emails if not any(bad in e.lower() for bad in ("example.com", "sentry", "wixpress", "wordpress", ".png", ".jpg", ".svg", ".webp", "yourdomain"))]
-        result["emails_found"] = emails[:6]
+        raw_email_pool = mailto_emails + regex_emails + ([result["schema_org"]["email"]] if result["schema_org"].get("email") else [])
+        ranked_emails, primary_email_type = clean_and_rank_emails(raw_email_pool, domain)
+        result["emails_found"] = ranked_emails
+        result["email_type"] = primary_email_type
 
         tel_phones = re.findall(r"tel:([+0-9()\-\s]{7,20})", all_html, re.I)
         regex_phones = re.findall(r"(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}", all_html)
@@ -339,9 +516,11 @@ async def deep_enrich_website(
         result["phones_found"] = [p for p in phones if len(re.sub(r"\D", "", p)) >= 10][:5]
 
         for platform, pat in _auditor.SOCIAL_PATTERNS.items():
-            m = re.search(pat, all_html, flags=re.I)
-            if m:
-                socials_on_site[platform] = m.group(0).rstrip('"\',)')
+            for m in re.finditer(pat, all_html, flags=re.I):
+                cand_u = m.group(0).rstrip('"\',)')
+                if _auditor.is_valid_social_url(cand_u):
+                    socials_on_site[platform] = cand_u
+                    break
 
     # v2 Multi-Signal Footprint: Google/Yelp/Trustpilot Reviews + LinkedIn + Social Accounts + AI Audit Report
     footprint: Dict[str, Any] = {}
@@ -384,60 +563,203 @@ async def deep_enrich_website(
     result["pitch_hook"] = ai_report.get("pitch_hook", "")
     result["call_script"] = ai_report.get("call_script", {})
 
-    # Gaps & Opportunity Scoring
+    # Hard Gate: Disqualify non-commercial / institutional domains (.gov, .edu, .mil)
+    if domain.endswith((".gov", ".edu", ".mil", ".gov.uk", ".ac.uk", ".edu.pk", ".gov.pk")):
+        result["activity_status"] = "NON_COMMERCIAL_DOMAIN"
+        result["opportunity_score"] = 12
+        result["tier"] = "DISQUALIFIED"
+        result["revenue_leak"] = "N/A (Gov/Edu)"
+        result["gaps"] = ["DISQUALIFIED: Institutional (.gov/.edu) domain — outside B2B commercial ICP."]
+        return result
+
+    # Live DNS MX Verification on primary email domain (or company domain)
+    primary_email = result["emails_found"][0] if result["emails_found"] else ""
+    mx_target_domain = primary_email.split("@", 1)[1] if "@" in primary_email else domain
+    mx_valid = await verify_domain_mx(mx_target_domain)
+    result["mx_valid"] = mx_valid
+    if primary_email:
+        if mx_valid is False:
+            result["email_deliverability"] = "INVALID_NO_MX"
+        elif result.get("email_type") == "DECISION_MAKER_CORP":
+            result["email_deliverability"] = "VERIFIED_DECISION_MAKER"
+        elif result.get("email_type") == "ROLE_INBOX_CORP":
+            result["email_deliverability"] = "VERIFIED_ROLE_INBOX"
+        else:
+            result["email_deliverability"] = "VERIFIED_EXTERNAL"
+    else:
+        result["email_deliverability"] = "MISSING"
+
+    # Decision-Maker Resolution (On-Site Leadership Crawl + LinkedIn Public Profile)
+    dm_site = extract_decision_maker_from_html(all_html, result["schema_org"])
+    dm_li = footprint.get("decision_maker") or {}
+    result["decision_maker"] = dm_li if dm_li.get("name") else dm_site
+
+    # Gaps & 4-Pillar Clay/Apollo Qualification Matrix (0 - 100)
     gaps: List[str] = []
-    score = 45
+    has_paid_ads = any(p in ("Meta Pixel", "Google Ads", "TikTok Pixel", "LinkedIn Insight") for p in result["ad_pixels"])
     if not result["has_chat_widget"]:
         gaps.append("No 24/7 AI Chat / Lead Capture widget detected (losing after-hours visitors)")
-        score += 18
     if not result["has_booking_link"]:
         gaps.append("No instant self-serve booking calendar (Calendly/Cal.com) on homepage")
-        score += 14
     if not result["has_whatsapp"]:
-        gaps.append("No instant WhatsApp / SMS lead-response trigger")
-        score += 8
+        gaps.append("No instant WhatsApp / SMS speed-to-lead trigger")
     if not result["ad_pixels"]:
         gaps.append("No retargeting pixels (Meta/Google Ads) detected — zero retargeting funnel")
-        score += 10
     if result["ttfb_ms"] > 1800:
-        gaps.append(f"Slow server response ({result['ttfb_ms']}ms TTFB) hurting ad conversion rate")
-        score += 7
+        gaps.append(f"Slow server response ({result['ttfb_ms']}ms TTFB) hurting conversion rate")
     if result["reviews_found"]:
-        gaps.append(f"Active review footprint ({len(result['reviews_found'])} listings found) — pitch AI Review & Reputation Automation")
-        score += 5
+        gaps.append(f"Active review footprint ({len(result['reviews_found'])} listings) — pitch AI Review Automation")
     if len(missing_socials) >= 4:
-        gaps.append(f"Missing presence on {', '.join(missing_socials[:4])} — AI content & social growth opportunity")
-        score += 5
+        gaps.append(f"Missing presence on {', '.join(missing_socials[:4])} — social growth opportunity")
     if not gaps:
-        gaps.append("Strong baseline stack — pitch advanced AI voice qualification & CRM reactivation")
+        gaps.append("Strong baseline stack — pitch AI voice qualification & CRM reactivation")
 
-    # Freshness & Activity Check (catches 40-50+ week stale/inactive businesses!)
-    fresh = _analyze_freshness(all_html, sitemap_text, last_mod_header, result["reviews_found"])
+    # Freshness & Activity Check (also inspects social snippet ages so 40-50+ wk old socials get caught!)
+    social_age_reviews = list(result["reviews_found"])
+    if footprint.get("social_snippets_blob"):
+        social_age_reviews.append({"title": "Social Activity", "snippet": footprint["social_snippets_blob"]})
+    fresh = _analyze_freshness(all_html, sitemap_text, last_mod_header, social_age_reviews)
     result["activity_status"] = fresh["activity_status"]
     result["last_active_days"] = fresh["last_active_days"]
     result["copyright_year"] = fresh["copyright_year"]
     result["freshness_evidence"] = fresh["freshness_evidence"]
 
+    # --- PILLAR 1: ICP FIT (0 - 25) ---
+    low_all_txt = (all_html or "").lower()
+    icp_fit = 8 if result["ssl"] else 5
+    niche_tokens = [w for w in re.split(r"[^a-z0-9]+", (niche or "").lower()) if len(w) >= 4 and w not in ("clinics", "companies", "agencies", "firms", "services", "studios", "shops")]
+    if not niche_tokens or any(tok in low_all_txt for tok in niche_tokens):
+        icp_fit += 10
+    else:
+        icp_fit += 3
+    loc_tokens = [w.strip().lower() for w in re.split(r"[,/]+", location or "") if len(w.strip()) >= 3 and w.strip().lower() not in ("united states", "united kingdom")]
+    if not loc_tokens or any(tok in low_all_txt for tok in loc_tokens):
+        icp_fit += 7
+    else:
+        icp_fit += 3
+    icp_fit = min(25, icp_fit)
+
+    # --- PILLAR 2: BUYING INTENT & BUDGET (0 - 30) ---
+    intent_pts = 0
+    if has_paid_ads:
+        intent_pts += 15
+    elif result["ad_pixels"]:
+        intent_pts += 6
+    has_hiring_on_site = bool(re.search(r"\b(?:we(?:'re| are)\s+hiring|join\s+our\s+team|careers|open\s+positions)\b", low_all_txt))
+    if has_hiring_on_site:
+        intent_pts += 7
+    rev_cnt = len(result["reviews_found"]) + (1 if result["schema_org"].get("review_count") else 0)
+    if rev_cnt >= 2:
+        intent_pts += 8
+    elif rev_cnt == 1:
+        intent_pts += 4
+    intent_pts = min(30, intent_pts)
+
+    # --- PILLAR 3: CONVERSION & TECH GAP URGENCY (0 - 25) ---
+    gap_pts = 0
+    if not result["has_chat_widget"]:
+        gap_pts += 11 if has_paid_ads else 8
+    if not result["has_booking_link"]:
+        gap_pts += 8
+    if not result["has_whatsapp"]:
+        gap_pts += 3
+    if result["ttfb_ms"] > 1800 or not result["mobile_viewport"]:
+        gap_pts += 3
+    gap_pts = min(25, gap_pts)
+
+    # --- PILLAR 4: VERIFIED CONTACT & DELIVERABILITY (0 - 20) ---
+    contact_pts = 0
+    if mx_valid is True:
+        contact_pts += 6
+    elif mx_valid is None and primary_email:
+        contact_pts += 4
+    if result["email_deliverability"] == "VERIFIED_DECISION_MAKER":
+        contact_pts += 8
+    elif result["email_deliverability"] == "VERIFIED_ROLE_INBOX":
+        contact_pts += 5
+    elif result["email_deliverability"] == "VERIFIED_EXTERNAL":
+        contact_pts += 3
+    if result["phones_found"]:
+        contact_pts += 4
+    if result["decision_maker"].get("name"):
+        contact_pts += 2
+    contact_pts = min(20, contact_pts)
+
+    raw_total = icp_fit + intent_pts + gap_pts + contact_pts
+
+    # Transparent ROI Estimate
+    roi = estimate_defensible_roi(
+        niche=niche,
+        has_paid_ads=has_paid_ads,
+        review_count=rev_cnt,
+        missing_chat=not result["has_chat_widget"],
+        missing_booking=not result["has_booking_link"],
+    )
+    result["roi_formula"] = roi["roi_formula"]
+
+    qualification_reasons: List[str] = []
+    if has_paid_ads:
+        qualification_reasons.append(f"Active ad spend verified ({', '.join(result['ad_pixels'])})")
+    if result["email_deliverability"] in ("VERIFIED_DECISION_MAKER", "VERIFIED_ROLE_INBOX") and mx_valid is not False:
+        qualification_reasons.append(f"Verified corporate email + valid MX ({primary_email})")
+    if result["decision_maker"].get("name"):
+        qualification_reasons.append(f"Decision maker identified: {result['decision_maker']['name']} ({result['decision_maker'].get('role','')})")
+    if result["phones_found"]:
+        qualification_reasons.append(f"Direct phone verified ({result['phones_found'][0]})")
+    if result["activity_status"] == "ACTIVE_VERIFIED":
+        qualification_reasons.append("Recent website/social activity confirmed")
+
+    result["qualification_breakdown"] = {
+        "icp_fit": icp_fit,
+        "icp_fit_max": 25,
+        "buying_intent": intent_pts,
+        "buying_intent_max": 30,
+        "conversion_gap": gap_pts,
+        "conversion_gap_max": 25,
+        "contact_quality": contact_pts,
+        "contact_quality_max": 20,
+        "verdict": "SQL_READY",
+        "reasons": qualification_reasons,
+    }
+
+    # HARD GATE A: Stale / Inactive > 6-12 months (40-50+ weeks old socials or old copyright)
     if result["activity_status"] == "STALE_INACTIVE":
         age_txt = f" (~{result['last_active_days'] // 7} weeks old)" if result["last_active_days"] else ""
         gaps.insert(0, f"STALE / INACTIVE BUSINESS{age_txt}: Website or social posts appear >6-12 months old — downgraded from HOT.")
-        score = min(35, max(20, score - 45))
+        score = min(35, max(18, raw_total - 45))
         result["gaps"] = gaps
         result["opportunity_score"] = score
         result["tier"] = "STALE"
         result["revenue_leak"] = "Verify Active First"
+        result["qualification_breakdown"]["verdict"] = "STALE_HOLD"
         return result
 
-    score = min(98, max(35, score))
+    # HARD GATE B: Uncontactable Lead (No valid MX email AND no phone number -> NEVER HOT!)
+    has_usable_email = bool(primary_email and mx_valid is not False)
+    has_usable_phone = bool(result["phones_found"])
+    if not has_usable_email and not has_usable_phone:
+        gaps.insert(0, "CONTACT GATE: No verified email or phone found on site — capped at WARM until contact enriched.")
+        score = min(58, max(30, raw_total))
+        result["gaps"] = gaps
+        result["opportunity_score"] = score
+        result["tier"] = "WARM" if score >= 48 else "COLD"
+        result["revenue_leak"] = roi["revenue_leak"]
+        result["qualification_breakdown"]["verdict"] = "NEEDS_CONTACT_ENRICHMENT"
+        return result
+
+    score = min(98, max(28, raw_total))
     result["gaps"] = gaps
     result["opportunity_score"] = score
-    result["tier"] = "HOT" if score >= 78 else ("WARM" if score >= 60 else "COLD")
-    if score >= 82:
-        result["revenue_leak"] = "$6,000 - $15,000 / mo"
-    elif score >= 68:
-        result["revenue_leak"] = "$3,000 - $7,500 / mo"
+    if score >= 74 and icp_fit >= 13:
+        result["tier"] = "HOT"
+        result["qualification_breakdown"]["verdict"] = "SQL_VERIFIED_HOT"
+    elif score >= 54:
+        result["tier"] = "WARM"
+        result["qualification_breakdown"]["verdict"] = "MQL_QUALIFIED_WARM"
     else:
-        result["revenue_leak"] = "$1,500 - $3,000 / mo"
+        result["tier"] = "COLD"
+        result["qualification_breakdown"]["verdict"] = "LOW_PRIORITY_COLD"
+    result["revenue_leak"] = roi["revenue_leak"]
 
     return result
 

@@ -34,6 +34,40 @@ BOOKING_SIGNATURES = [
 WHATSAPP_SIGNATURES = ["wa.me/", "api.whatsapp.com", "whatsapp.com/send"]
 
 
+JUNK_SOCIAL_HANDLES = {
+    "wix", "squarespace", "wordpress", "godaddy", "elementor", "webflow", "shopify",
+    "sharer", "share", "intent", "home", "explore", "reel", "reels", "p", "watch",
+    "hashtag", "login", "signup", "privacy", "terms", "help", "about", "company", "in",
+}
+
+
+def is_valid_social_url(url: str) -> bool:
+    u = (url or "").strip().rstrip("/")
+    if not u or len(u) < 18:
+        return False
+    tail = u.split("/")[-1].split("?")[0].lower().lstrip("@")
+    if not tail or tail in JUNK_SOCIAL_HANDLES or len(tail) < 2:
+        return False
+    if any(bad in u.lower() for bad in ("/sharer", "intent/tweet", "wix.com", "wordpress.com", "squarespace")):
+        return False
+    return True
+
+
+def _extract_person_from_linkedin_title(title: str, company: str) -> Optional[Dict[str, str]]:
+    """Parse 'Dr. Sarah Jenkins - Founder & Lead Dentist - Lumina Dental | LinkedIn'."""
+    clean = re.sub(r"\s*\|\s*LinkedIn.*$", "", title or "", flags=re.I).strip()
+    parts = [p.strip() for p in re.split(r"\s+[-–—]\s+", clean) if p.strip()]
+    if not parts:
+        return None
+    cand_name = parts[0]
+    if not re.match(r"^(?:Dr\.?\s+)?[A-Z][a-zA-Z'.\-]+\s+[A-Z][a-zA-Z'.\-]+(?:\s+[A-Z][a-zA-Z'.\-]+)?$", cand_name):
+        return None
+    if company and cand_name.lower() == company.lower():
+        return None
+    role = parts[1][:70] if len(parts) >= 2 else "Decision Maker"
+    return {"name": cand_name, "role": role}
+
+
 GENERIC_TITLES = {
     "contact", "contact us", "home", "homepage", "welcome", "about", "about us",
     "index", "services", "our services", "book now", "appointment", "appointments",
@@ -153,6 +187,10 @@ async def discover_leads(
         "apple.com", "amazon.com", "pinterest.com", "x.com", "twitter.com",
         "forbes.com", "bloomberg.com", "medium.com", "quora.com", "maptons.com",
         "nextdoor.com", "manta.com", "superpages.com", "chamberofcommerce.com",
+        "substack.com", "github.com", "wordpress.org", "wix.com", "squarespace.com",
+        "godaddy.com", "blogspot.com", "linktr.ee", "eventbrite.com", "meetup.com",
+        "craigslist.org", "nytimes.com", "bbc.com", "cnn.com", "patch.com",
+        "timeout.com", "thrillist.com", "groupon.com", "coursera.org", "udemy.com",
     }
 
     base_modifiers = [
@@ -213,6 +251,8 @@ async def discover_leads(
                 url = item.get("url", "")
                 domain = _clean_domain(url)
                 if not domain or domain in blocked_domains:
+                    continue
+                if domain.endswith((".gov", ".edu", ".mil", ".gov.uk", ".ac.uk", ".edu.pk", ".gov.pk")):
                     continue
                 if any(domain.endswith("." + b) for b in blocked_domains):
                     continue
@@ -330,18 +370,28 @@ async def audit_website(website: str) -> Dict[str, Any]:
     }
 
 
+async def _hybrid_query(query: str, max_results: int = 5) -> List[Dict[str, Any]]:
+    """Query Tavily if available, otherwise fall back seamlessly to Direct Python Web Scraper."""
+    res = await _tavily_search(query, max_results=max_results)
+    if res:
+        return res
+    return await _direct_ddg_scrape(query, max_results=max_results)
+
+
 async def search_footprint(company: str, domain: str, location: str = "") -> Dict[str, Any]:
+    import asyncio as _asyncio
     loc_part = f" {location}" if location else ""
 
-    review_results = await _tavily_search(
-        f'"{company}"{loc_part} reviews Google Trustpilot Yelp Clutch', max_results=5
-    )
-    linkedin_results = await _tavily_search(
-        f'site:linkedin.com "{company}"{loc_part}', max_results=5
-    )
-    social_results = await _tavily_search(
-        f'"{company}"{loc_part} (site:instagram.com OR site:facebook.com OR site:youtube.com OR site:tiktok.com)',
-        max_results=5,
+    review_q = f'"{company}"{loc_part} reviews Google Trustpilot Yelp Clutch'
+    linkedin_q = f'site:linkedin.com "{company}"{loc_part}'
+    dm_q = f'site:linkedin.com/in "{company}" (Founder OR Owner OR CEO OR "Managing Partner" OR Director OR Doctor)'
+    social_q = f'"{company}"{loc_part} (site:instagram.com OR site:facebook.com OR site:youtube.com OR site:tiktok.com)'
+
+    review_results, linkedin_results, dm_results, social_results = await _asyncio.gather(
+        _hybrid_query(review_q, max_results=5),
+        _hybrid_query(linkedin_q, max_results=5),
+        _hybrid_query(dm_q, max_results=4),
+        _hybrid_query(social_q, max_results=5),
     )
 
     reviews = [
@@ -353,16 +403,37 @@ async def search_footprint(company: str, domain: str, location: str = "") -> Dic
         for r in linkedin_results
     ]
     discovered_socials: Dict[str, str] = {}
+    social_snippets: List[str] = []
     for r in social_results + linkedin_results:
         u = r.get("url", "")
+        snip = f"{r.get('title','')} {r.get('content','')}"
+        social_snippets.append(snip)
         for platform, pat in SOCIAL_PATTERNS.items():
             if platform not in discovered_socials and re.match(pat, u, flags=re.IGNORECASE):
-                discovered_socials[platform] = u
+                if is_valid_social_url(u):
+                    discovered_socials[platform] = u
+
+    decision_maker: Dict[str, str] = {}
+    for r in dm_results + linkedin_results:
+        u = r.get("url", "")
+        if "linkedin.com/in/" not in u.lower():
+            continue
+        parsed_dm = _extract_person_from_linkedin_title(r.get("title", ""), company)
+        if parsed_dm:
+            decision_maker = {
+                "name": parsed_dm["name"],
+                "role": parsed_dm["role"],
+                "linkedin_url": u,
+                "source": "linkedin_public",
+            }
+            break
 
     return {
         "reviews_found": reviews,
         "linkedin_mentions": linkedin_mentions,
         "discovered_socials": discovered_socials,
+        "social_snippets_blob": " ".join(social_snippets)[:2000],
+        "decision_maker": decision_maker,
         "linkedin_active_signal": len(linkedin_mentions) > 0,
         "review_presence_signal": len(reviews) > 0,
     }
