@@ -98,6 +98,8 @@ def _send_via_smtp_sync(
     port: int,
     user: str,
     password: str,
+    html_body: str = "",
+    unsubscribe_url: str = "",
 ) -> Dict[str, Any]:
     msg = EmailMessage()
     msg["Subject"] = subject
@@ -105,7 +107,12 @@ def _send_via_smtp_sync(
     msg["To"] = to_email
     if reply_to:
         msg["Reply-To"] = reply_to
+    if unsubscribe_url:
+        msg["List-Unsubscribe"] = f"<{unsubscribe_url}>"
+        msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
     msg.set_content(body)
+    if html_body:
+        msg.add_alternative(html_body, subtype="html")
 
     if port == 465:
         with smtplib.SMTP_SSL(host, port, timeout=15) as server:
@@ -119,9 +126,18 @@ def _send_via_smtp_sync(
     return {"sent": True, "provider": "smtp", "from_email": from_email or user, "message_id": f"smtp:{host}"}
 
 
-async def send_outreach_email(to_email: str, subject: str, body: str) -> Dict[str, Any]:
+async def send_outreach_email(
+    to_email: str,
+    subject: str,
+    body: str,
+    html_body: str = "",
+    unsubscribe_url: str = "",
+) -> Dict[str, Any]:
     if not to_email or "@" not in to_email:
         raise ValueError("Valid recipient email address is required.")
+
+    if db.is_suppressed(to_email):
+        raise RuntimeError(f"Blocked: {to_email} is on the Do-Not-Contact / Unsubscribe suppression list.")
 
     status = get_mailer_status()
     if not status["configured"]:
@@ -135,8 +151,15 @@ async def send_outreach_email(to_email: str, subject: str, body: str) -> Dict[st
             "subject": subject,
             "text": body,
         }
+        if html_body:
+            payload["html"] = html_body
         if status.get("reply_to_email"):
             payload["reply_to"] = status["reply_to_email"]
+        if unsubscribe_url:
+            payload["headers"] = {
+                "List-Unsubscribe": f"<{unsubscribe_url}>",
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            }
         async with httpx.AsyncClient(timeout=15.0) as client:
             r = await client.post(
                 "https://api.resend.com/emails",
@@ -167,6 +190,8 @@ async def send_outreach_email(to_email: str, subject: str, body: str) -> Dict[st
         port,
         user,
         password,
+        html_body,
+        unsubscribe_url,
     )
 
 

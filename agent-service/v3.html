@@ -888,7 +888,9 @@
           <p>Clay-style enrichment database with inline footprint signals, one-click AI calling, and Kanban view.</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <input id="crm-search" placeholder="Filter company, domain, niche…" style="width:220px" oninput="renderCRM()" />
+          <input id="crm-search" placeholder="Filter company, domain, niche…" style="width:200px" oninput="renderCRM()" />
+          <button onclick="openCsvModal()">📂 Import CSV</button>
+          <button onclick="syncHotToHubSpot(this)" title="Push all HOT SQL leads directly to HubSpot CRM">🟠 Sync HOT → HubSpot</button>
           <button class="btn-primary" onclick="runBatchAudit(10, this)">⚡ Audit Next 10</button>
           <button onclick="setTierFilter('ALL')" id="flt-ALL" class="btn-primary">All</button>
           <button onclick="setTierFilter('HOT')" id="flt-HOT">HOT (SQL)</button>
@@ -935,9 +937,12 @@
       <div class="page-header">
         <div>
           <h1>Email & Outreach Hub</h1>
-          <p>Generate Writer → Critic A/B sequences, send real emails via Resend/SMTP, and auto-classify prospect replies.</p>
+          <p>Writer → Critic A/B sequences, Automated Drip Scheduler, Open/Click Pixel Tracking, CAN-SPAM Unsubscribe &amp; Inbound Webhook.</p>
         </div>
-        <span class="pill pill-stage" id="em-mailer-pill">Checking mailer…</span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn-primary" onclick="runDueDripCampaigns(this)">▶ Run Due Drip Queue</button>
+          <span class="pill pill-stage" id="em-mailer-pill">Checking mailer…</span>
+        </div>
       </div>
 
       <div class="bento" style="grid-template-columns:1.25fr 1fr">
@@ -1208,7 +1213,38 @@
       </div>
     </div>
 
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px">
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">Drip Warmup Cap, Workspace Passcode &amp; Cloud Snapshot</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div class="field"><label>Daily Email Warmup Cap</label><input id="set-daily-cap" type="number" value="40" /></div>
+        <div class="field"><label>Admin Passcode Lock (Optional)</label><input id="set-admin-pin" type="password" placeholder="Set PIN (or __CLEAR__ to unlock)" /></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="exportWorkspaceSnapshot()">⬇ Backup Snapshot (.json)</button>
+        <label class="btn" style="cursor:pointer;margin:0">⬆ Restore Snapshot (.json)<input type="file" accept=".json" style="display:none" onchange="restoreWorkspaceSnapshot(this)" /></label>
+      </div>
+    </div>
+
     <button class="btn-primary" style="width:100%;justify-content:center;padding:10px" onclick="saveSettings()">Save Branding &amp; Sender Settings</button>
+  </div>
+</div>
+
+<!-- CSV BULK IMPORT MODAL -->
+<div class="modal-bg" id="csv-modal-bg" onclick="if(event.target===this) document.getElementById('csv-modal-bg').style.display='none'">
+  <div class="modal-card" style="max-width:540px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div><h2 style="font-size:18px">Bulk Import Leads (CSV)</h2><div style="font-size:12px;color:var(--muted)">Upload or paste CSV from Apollo, Clay, LinkedIn, or Google Maps</div></div>
+      <button onclick="document.getElementById('csv-modal-bg').style.display='none'">✕</button>
+    </div>
+    <div style="margin-bottom:10px">
+      <input type="file" accept=".csv" onchange="loadCsvFileIntoBox(this)" />
+    </div>
+    <div class="field" style="margin-bottom:10px">
+      <label>CSV Rows (Headers: company, website, contact_name, email, phone, niche, location)</label>
+      <textarea id="csv-import-box" rows="6" class="mono" style="font-size:11.5px">company,website,contact_name,email,phone,niche,location
+Austin Smile Studio,https://austinsmilestudio.example,Dr. Emily Cole,emily@austinsmilestudio.example,+1 512-555-0194,Dental Clinics,"Austin, TX"</textarea>
+    </div>
+    <button class="btn-primary" style="width:100%;justify-content:center;padding:10px" onclick="submitCsvImport()">Import &amp; Deduplicate Leads →</button>
   </div>
 </div>
 
@@ -1351,6 +1387,11 @@ function applyBranding(ws) {
     document.documentElement.style.setProperty('--accent', ws.brand_color);
   }
 }
+function authHeaders(extra = {}) {
+  const pin = localStorage.getItem('kova_admin_pin') || '';
+  return pin ? { ...extra, 'X-Workspace-Passcode': pin } : extra;
+}
+
 function openSettings() {
   document.getElementById('set-agency').value = wsSettings.agency_name || 'Kova GTM';
   document.getElementById('set-color').value = wsSettings.brand_color || '#C85A2B';
@@ -1363,6 +1404,8 @@ function openSettings() {
   document.getElementById('set-smtp-port').value = wsSettings.smtp_port || 587;
   document.getElementById('set-smtp-user').value = wsSettings.smtp_user || '';
   document.getElementById('set-smtp-pass').value = '';
+  document.getElementById('set-daily-cap').value = wsSettings.daily_send_cap || 40;
+  document.getElementById('set-admin-pin').value = '';
   const am = document.getElementById('set-active-mailer');
   if (am) {
     am.innerHTML = mailerStatus.configured
@@ -1385,9 +1428,23 @@ async function saveSettings() {
     smtp_host: document.getElementById('set-smtp-host').value.trim(),
     smtp_port: Number(document.getElementById('set-smtp-port').value) || 587,
     smtp_user: document.getElementById('set-smtp-user').value.trim(),
-    smtp_pass: document.getElementById('set-smtp-pass').value.trim()
+    smtp_pass: document.getElementById('set-smtp-pass').value.trim(),
+    daily_send_cap: Number(document.getElementById('set-daily-cap').value) || 40
   };
-  const res = await fetch('/api/v3/settings', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const newPin = document.getElementById('set-admin-pin').value.trim();
+  if (newPin) {
+    payload.admin_passcode = newPin;
+  }
+  const res = await fetch('/api/v3/settings', { method: 'PUT', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify(payload) });
+  if (res.status === 401) {
+    const entered = prompt('Workspace is passcode-locked. Enter current Admin Passcode:');
+    if (entered) { localStorage.setItem('kova_admin_pin', entered.trim()); return saveSettings(); }
+    return toast('Passcode required to update settings.', 'err');
+  }
+  if (newPin) {
+    if (newPin === '__CLEAR__') localStorage.removeItem('kova_admin_pin');
+    else localStorage.setItem('kova_admin_pin', newPin);
+  }
   const ws = await res.json();
   applyBranding(ws);
   await loadAll();
@@ -2113,6 +2170,7 @@ function renderDrawerTabs() {
   document.getElementById('tab-audit').innerHTML = `
     <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
       <button class="btn-primary" onclick="runAudit()">Run Full Footprint Audit & PDF</button>
+      <button onclick="syncOneToHubSpot(${currentLead.id})">🟠 Push to HubSpot</button>
       ${currentLead.pdf_path ? `<a class="btn" href="${currentLead.pdf_path}" target="_blank">Download Executive PDF ↗</a>` : ''}
     </div>
 
@@ -2250,7 +2308,10 @@ function renderDrawerTabs() {
     : `<span class="pill pill-WARM">Mailer Unconfigured (set RESEND_API_KEY or SMTP in .env)</span>`;
   document.getElementById('tab-outreach').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-      <button class="btn-primary" onclick="genSeq()">Generate 3-Touch Sequence (Writer → Critic)</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn-primary" onclick="genSeq()">Generate 3-Touch Sequence (Writer → Critic)</button>
+        <button onclick="scheduleLeadDrip(${currentLead.id})">🚀 Schedule 3-Step Drip</button>
+      </div>
       ${mailerPill}
     </div>
     ${crit ? `<div class="box" style="border-color:var(--good);background:var(--good-soft)">
@@ -2268,7 +2329,11 @@ function renderDrawerTabs() {
     ${seqs.map(s => `
       <div class="box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
-          <b>Day ${s.day_offset} · ${s.channel.toUpperCase()} · Variant ${s.variant}</b>
+          <div>
+            <b>Day ${s.day_offset} · ${s.channel.toUpperCase()} · Variant ${s.variant}</b>
+            ${s.opened_count ? `<span class="pill pill-good" style="margin-left:5px">👁 ${s.opened_count} open</span>` : ''}
+            ${s.clicked_count ? `<span class="pill pill-info" style="margin-left:4px">🔗 ${s.clicked_count} click</span>` : ''}
+          </div>
           <div style="display:flex;gap:6px;align-items:center">
             ${s.channel === 'email' && s.status !== 'CANCELLED' ? `<button class="btn-primary" style="padding:4px 10px;font-size:11.5px" onclick="sendSeqEmail(${s.id}, this)">Send Email</button>` : ''}
             <select onchange="setSeqStatus(${s.id}, this.value)" style="width:auto;padding:3px 8px">
@@ -2302,8 +2367,104 @@ async function moveStage(stage) {
 }
 async function deleteCurrentLead() {
   if (!confirm('Delete this account from CRM?')) return;
-  await fetch(`/api/v3/leads/${currentLead.id}`, { method:'DELETE' });
+  const r = await fetch(`/api/v3/leads/${currentLead.id}`, { method:'DELETE', headers: authHeaders() });
+  if (r.status === 401) {
+    const pin = prompt('Enter Admin Passcode to delete:');
+    if (pin) { localStorage.setItem('kova_admin_pin', pin.trim()); return deleteCurrentLead(); }
+    return;
+  }
   closeDrawer(); loadAll();
+}
+
+function openCsvModal() {
+  document.getElementById('csv-modal-bg').style.display = 'flex';
+}
+function loadCsvFileIntoBox(inp) {
+  const f = inp.files?.[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => { document.getElementById('csv-import-box').value = String(reader.result || ''); };
+  reader.readAsText(f);
+}
+async function submitCsvImport() {
+  const csv_text = document.getElementById('csv-import-box').value.trim();
+  if (!csv_text) return toast('Paste or upload CSV rows first.', 'err');
+  const res = await fetch('/api/v3/leads/import-csv', {
+    method: 'POST', headers: authHeaders({'Content-Type':'application/json'}),
+    body: JSON.stringify({ csv_text })
+  });
+  const d = await res.json();
+  if (!res.ok) return toast(d.detail || 'CSV import failed', 'err');
+  document.getElementById('csv-modal-bg').style.display = 'none';
+  toast(`✓ Imported ${d.imported_count} leads (${d.skipped_duplicates} duplicates skipped)!`, 'good');
+  loadAll();
+}
+
+async function syncOneToHubSpot(lid) {
+  toast('Syncing contact to HubSpot CRM…');
+  const res = await fetch(`/api/v3/leads/${lid}/hubspot-sync`, { method: 'POST', headers: authHeaders() });
+  const d = await res.json();
+  if (!res.ok) return toast(d.detail || 'HubSpot sync failed', 'err');
+  toast(`✓ Synced to HubSpot CRM (${d.action})!`, 'good');
+}
+async function syncHotToHubSpot(btn) {
+  if (btn) btn.disabled = true;
+  toast('Pushing all HOT SQL leads to HubSpot CRM…');
+  try {
+    const res = await fetch('/api/v3/leads/hubspot-sync-hot', { method: 'POST', headers: authHeaders() });
+    const d = await res.json();
+    if (!res.ok) return toast(d.detail || 'HubSpot sync failed', 'err');
+    toast(`✓ Synced ${d.synced_count}/${d.attempted} HOT leads to HubSpot!`, 'good');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function scheduleLeadDrip(lid) {
+  const res = await fetch(`/api/v3/leads/${lid}/schedule-campaign`, {
+    method: 'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ variant: 'A' })
+  });
+  const d = await res.json();
+  if (!res.ok) return toast(d.detail || 'Schedule failed', 'err');
+  toast(`✓ Scheduled ${d.scheduled_touches} drip touches (Day 0, Day 3, Day 7)!`, 'good');
+  if (currentLead && currentLead.id === lid) await openLead(lid);
+  loadAll();
+}
+async function runDueDripCampaigns(btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('/api/v3/campaigns/run-due', { method: 'POST', headers: authHeaders() });
+    const d = await res.json();
+    if (!res.ok) return toast(d.detail || 'Drip run failed', 'err');
+    toast(`✓ Drip Runner: sent ${d.sent_now} due email(s) (Daily cap: ${d.daily_cap})`, 'good');
+    loadAll();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function exportWorkspaceSnapshot() {
+  window.open('/api/v3/snapshot/export', '_blank');
+}
+function restoreWorkspaceSnapshot(inp) {
+  const f = inp.files?.[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || '{}'));
+      const res = await fetch('/api/v3/snapshot/restore', {
+        method: 'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify(parsed)
+      });
+      const d = await res.json();
+      if (!res.ok) return toast(d.detail || 'Restore failed', 'err');
+      toast(`✓ Restored ${d.restored_leads} leads & ${d.restored_sequences} sequences!`, 'good');
+      loadAll();
+    } catch (e) {
+      toast('Invalid snapshot JSON: ' + e.message, 'err');
+    }
+  };
+  reader.readAsText(f);
 }
 async function runAudit() {
   await fetch(`/api/v3/leads/${currentLead.id}/deep-audit`, { method:'POST' });

@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -98,6 +98,13 @@ def init_db() -> None:
                 default_service TEXT DEFAULT 'Full-Stack Tech & AI Services (Web, Mobile, AI, SEO, Cloud)',
                 updated_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS suppressions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT UNIQUE NOT NULL,
+                reason TEXT DEFAULT 'UNSUBSCRIBE',
+                created_at TEXT NOT NULL
+            );
             """
         )
         # Safe migrations for existing gtm_v3.db
@@ -110,6 +117,16 @@ def init_db() -> None:
             conn.execute("ALTER TABLE leads ADD COLUMN microsite_views INTEGER DEFAULT 0")
         if "last_viewed_at" not in cols:
             conn.execute("ALTER TABLE leads ADD COLUMN last_viewed_at TEXT DEFAULT ''")
+
+        seq_cols = {r[1] for r in conn.execute("PRAGMA table_info(sequences)").fetchall()}
+        for sc_name, sc_def in [
+            ("scheduled_at", "TEXT DEFAULT ''"),
+            ("sent_at", "TEXT DEFAULT ''"),
+            ("opened_count", "INTEGER DEFAULT 0"),
+            ("clicked_count", "INTEGER DEFAULT 0"),
+        ]:
+            if sc_name not in seq_cols:
+                conn.execute(f"ALTER TABLE sequences ADD COLUMN {sc_name} {sc_def}")
 
 
 def _row_to_lead(row: sqlite3.Row) -> Dict[str, Any]:
@@ -416,6 +433,8 @@ def get_workspace_settings(include_secrets: bool = False) -> Dict[str, Any]:
             ("smtp_port", "INTEGER DEFAULT 587"),
             ("smtp_user", "TEXT DEFAULT ''"),
             ("smtp_pass", "TEXT DEFAULT ''"),
+            ("daily_send_cap", "INTEGER DEFAULT 40"),
+            ("admin_passcode", "TEXT DEFAULT ''"),
         ]
         for col_name, col_def in migrations:
             if col_name not in cols:
@@ -430,8 +449,10 @@ def get_workspace_settings(include_secrets: bool = False) -> Dict[str, Any]:
             row = conn.execute("SELECT * FROM workspace_settings WHERE id = 1").fetchone()
     d = dict(row)
     d["has_smtp_pass"] = bool((d.get("smtp_pass") or "").strip())
+    d["has_admin_passcode"] = bool((d.get("admin_passcode") or "").strip())
     if not include_secrets:
         d["smtp_pass"] = ""
+        d["admin_passcode"] = ""
     return d
 
 
@@ -452,18 +473,252 @@ def update_workspace_settings(updates: Dict[str, Any]) -> Dict[str, Any]:
     smtp_user = (updates.get("smtp_user") if updates.get("smtp_user") is not None else cur.get("smtp_user", "")).strip()[:140]
     new_pass = updates.get("smtp_pass")
     smtp_pass = new_pass.strip()[:140] if (isinstance(new_pass, str) and new_pass.strip()) else (cur.get("smtp_pass") or "")
+    daily_cap = max(1, min(1000, int(updates.get("daily_send_cap") or cur.get("daily_send_cap") or 40)))
+    if "admin_passcode" in updates and updates["admin_passcode"] is not None:
+        raw_pin = str(updates["admin_passcode"]).strip()
+        admin_pin = "" if raw_pin == "__CLEAR__" else (raw_pin[:80] if raw_pin else (cur.get("admin_passcode") or ""))
+    else:
+        admin_pin = cur.get("admin_passcode") or ""
+
     with get_conn() as conn:
         conn.execute(
             """
             UPDATE workspace_settings SET
                 agency_name=?, brand_color=?, booking_url=?, default_service=?,
                 sender_name=?, from_email=?, reply_to_email=?, email_provider=?,
-                smtp_host=?, smtp_port=?, smtp_user=?, smtp_pass=?, updated_at=?
+                smtp_host=?, smtp_port=?, smtp_user=?, smtp_pass=?,
+                daily_send_cap=?, admin_passcode=?, updated_at=?
             WHERE id = 1
             """,
-            (agency, color, booking, service, sender_name, from_email, reply_to, provider, smtp_host, smtp_port, smtp_user, smtp_pass, _now()),
+            (agency, color, booking, service, sender_name, from_email, reply_to, provider, smtp_host, smtp_port, smtp_user, smtp_pass, daily_cap, admin_pin, _now()),
         )
     return get_workspace_settings(include_secrets=False)
+
+
+def find_lead_by_email(email: str) -> Optional[Dict[str, Any]]:
+    e = (email or "").strip().lower()
+    if not e or "@" not in e:
+        return None
+    dom = e.split("@", 1)[1]
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM leads WHERE LOWER(email) = ? LIMIT 1", (e,)).fetchone()
+        if not row and dom not in ("gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com"):
+            row = conn.execute("SELECT * FROM leads WHERE LOWER(domain) = ? LIMIT 1", (dom,)).fetchone()
+    return _row_to_lead(row) if row else None
+
+
+def add_suppression(email: str, reason: str = "UNSUBSCRIBE") -> Dict[str, Any]:
+    e = (email or "").strip().lower()
+    if not e or "@" not in e:
+        return {}
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO suppressions (email, reason, created_at) VALUES (?, ?, ?)",
+            (e, reason[:80], now),
+        )
+        lead_rows = conn.execute("SELECT id FROM leads WHERE LOWER(email) = ?", (e,)).fetchall()
+        for lr in lead_rows:
+            conn.execute(
+                "UPDATE sequences SET status = 'CANCELLED', updated_at = ? WHERE lead_id = ? AND status IN ('DRAFT', 'SCHEDULED')",
+                (now, lr["id"]),
+            )
+            conn.execute("UPDATE leads SET stage = 'LOST', updated_at = ? WHERE id = ?", (now, lr["id"]))
+        row = conn.execute("SELECT * FROM suppressions WHERE email = ?", (e,)).fetchone()
+    return dict(row) if row else {}
+
+
+def is_suppressed(email: str) -> bool:
+    e = (email or "").strip().lower()
+    if not e:
+        return False
+    with get_conn() as conn:
+        row = conn.execute("SELECT 1 FROM suppressions WHERE email = ? LIMIT 1", (e,)).fetchone()
+    return row is not None
+
+
+def list_suppressions() -> List[Dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM suppressions ORDER BY id DESC").fetchall()
+    return [dict(r) for r in rows]
+
+
+def schedule_lead_campaign(lead_id: int, variant: str = "A") -> List[Dict[str, Any]]:
+    """Schedule a lead's multi-step email drip sequence (Day 0, Day 3, Day 7) for automated delivery."""
+    base = datetime.now(timezone.utc)
+    now_iso = base.isoformat()
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM sequences WHERE lead_id = ? AND channel = 'email' ORDER BY step_number ASC",
+            (lead_id,),
+        ).fetchall()
+        for r in rows:
+            if r["status"] in ("SENT", "REPLIED", "CANCELLED"):
+                continue
+            # For Step 1 (A/B), schedule only the chosen variant so prospect never gets duplicate Step 1!
+            if int(r["step_number"]) == 1 and r["variant"] != variant:
+                continue
+            due = (base + timedelta(days=int(r["day_offset"] or 0))).isoformat()
+            conn.execute(
+                "UPDATE sequences SET status = 'SCHEDULED', scheduled_at = ?, updated_at = ? WHERE id = ?",
+                (due, now_iso, r["id"]),
+            )
+        updated = conn.execute(
+            "SELECT * FROM sequences WHERE lead_id = ? ORDER BY step_number ASC, variant ASC",
+            (lead_id,),
+        ).fetchall()
+    log_event(lead_id, "CAMPAIGN_SCHEDULED", f"Drip campaign scheduled (Variant {variant})")
+    return [dict(r) for r in updated]
+
+
+def get_due_scheduled_sequences(daily_cap: int = 40) -> Dict[str, Any]:
+    """Fetch due SCHEDULED email touches while enforcing the daily warmup sending cap."""
+    now = datetime.now(timezone.utc)
+    today_prefix = now.strftime("%Y-%m-%d")
+    now_iso = now.isoformat()
+    with get_conn() as conn:
+        sent_today = conn.execute(
+            "SELECT COUNT(*) FROM sequences WHERE status IN ('SENT','REPLIED') AND sent_at LIKE ?",
+            (f"{today_prefix}%",),
+        ).fetchone()[0]
+        remaining = max(0, int(daily_cap) - int(sent_today))
+        if remaining <= 0:
+            return {"sent_today": sent_today, "remaining_cap": 0, "due": []}
+        rows = conn.execute(
+            """
+            SELECT s.*, l.email AS lead_email, l.company AS lead_company, l.microsite_slug
+            FROM sequences s
+            JOIN leads l ON s.lead_id = l.id
+            WHERE s.status = 'SCHEDULED' AND s.channel = 'email'
+              AND (s.scheduled_at = '' OR s.scheduled_at <= ?)
+            ORDER BY s.scheduled_at ASC, s.id ASC
+            LIMIT ?
+            """,
+            (now_iso, remaining),
+        ).fetchall()
+    return {"sent_today": sent_today, "remaining_cap": remaining, "due": [dict(r) for r in rows]}
+
+
+def mark_sequence_sent(seq_id: int) -> Optional[Dict[str, Any]]:
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sequences SET status = 'SENT', sent_at = ?, updated_at = ? WHERE id = ?",
+            (now, now, seq_id),
+        )
+        row = conn.execute("SELECT * FROM sequences WHERE id = ?", (seq_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def record_sequence_open(seq_id: int) -> None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT lead_id, step_number FROM sequences WHERE id = ?", (seq_id,)).fetchone()
+        if not row:
+            return
+        conn.execute(
+            "UPDATE sequences SET opened_count = COALESCE(opened_count, 0) + 1, updated_at = ? WHERE id = ?",
+            (_now(), seq_id),
+        )
+    log_event(row["lead_id"], "EMAIL_OPENED", f"Prospect opened Email Step {row['step_number']} (#{seq_id})")
+
+
+def record_sequence_click(seq_id: int) -> None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT lead_id, step_number FROM sequences WHERE id = ?", (seq_id,)).fetchone()
+        if not row:
+            return
+        conn.execute(
+            "UPDATE sequences SET clicked_count = COALESCE(clicked_count, 0) + 1, updated_at = ? WHERE id = ?",
+            (_now(), seq_id),
+        )
+    log_event(row["lead_id"], "EMAIL_CLICKED", f"Prospect clicked audit link in Step {row['step_number']} (#{seq_id})")
+
+
+def export_workspace_snapshot() -> Dict[str, Any]:
+    with get_conn() as conn:
+        leads = [dict(r) for r in conn.execute("SELECT * FROM leads ORDER BY id ASC").fetchall()]
+        sequences = [dict(r) for r in conn.execute("SELECT * FROM sequences ORDER BY id ASC").fetchall()]
+        calls = [dict(r) for r in conn.execute("SELECT * FROM calls ORDER BY id ASC").fetchall()]
+        suppressions = [dict(r) for r in conn.execute("SELECT * FROM suppressions ORDER BY id ASC").fetchall()]
+    settings = get_workspace_settings(include_secrets=False)
+    return {
+        "version": "kova-gtm-v3.5",
+        "exported_at": _now(),
+        "settings": settings,
+        "leads": leads,
+        "sequences": sequences,
+        "calls": calls,
+        "suppressions": suppressions,
+    }
+
+
+def import_workspace_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    leads_in = snapshot.get("leads") or []
+    seqs_in = snapshot.get("sequences") or []
+    supps_in = snapshot.get("suppressions") or []
+    id_map: Dict[int, int] = {}
+    now = _now()
+    with get_conn() as conn:
+        for l in leads_in:
+            dom = (l.get("domain") or "").strip().lower()
+            existing = conn.execute("SELECT id FROM leads WHERE domain != '' AND LOWER(domain) = ? LIMIT 1", (dom,)).fetchone() if dom else None
+            if existing:
+                id_map[int(l.get("id", 0))] = int(existing["id"])
+                continue
+            cur = conn.execute(
+                """
+                INSERT INTO leads (
+                    company, domain, website, contact_name, email, phone, role, niche, location,
+                    score, tier, stage, revenue_leak, audit_json, enrichment_json,
+                    pdf_path, audio_path, video_path, microsite_slug, microsite_views,
+                    last_viewed_at, notes, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    l.get("company", "Account"), l.get("domain", ""), l.get("website", ""),
+                    l.get("contact_name", ""), l.get("email", ""), l.get("phone", ""), l.get("role", ""),
+                    l.get("niche", ""), l.get("location", ""), int(l.get("score") or 0),
+                    l.get("tier", "COLD"), l.get("stage", "NEW"), l.get("revenue_leak", ""),
+                    l.get("audit_json") if isinstance(l.get("audit_json"), str) else json.dumps(l.get("audit") or {}),
+                    l.get("enrichment_json") if isinstance(l.get("enrichment_json"), str) else json.dumps(l.get("enrichment") or {}),
+                    l.get("pdf_path", ""), l.get("audio_path", ""), l.get("video_path", ""),
+                    l.get("microsite_slug", ""), int(l.get("microsite_views") or 0),
+                    l.get("last_viewed_at", ""), l.get("notes", ""), l.get("created_at") or now, now,
+                ),
+            )
+            id_map[int(l.get("id", 0))] = cur.lastrowid
+
+        restored_seqs = 0
+        for s in seqs_in:
+            new_lid = id_map.get(int(s.get("lead_id", -1)))
+            if not new_lid:
+                continue
+            conn.execute(
+                """
+                INSERT INTO sequences (
+                    lead_id, step_number, day_offset, channel, variant, subject, body, status,
+                    scheduled_at, sent_at, opened_count, clicked_count, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    new_lid, int(s.get("step_number", 1)), int(s.get("day_offset", 0)),
+                    s.get("channel", "email"), s.get("variant", "A"), s.get("subject", ""),
+                    s.get("body", ""), s.get("status", "DRAFT"), s.get("scheduled_at", ""),
+                    s.get("sent_at", ""), int(s.get("opened_count") or 0), int(s.get("clicked_count") or 0),
+                    s.get("created_at") or now, now,
+                ),
+            )
+            restored_seqs += 1
+
+        for sp in supps_in:
+            if sp.get("email"):
+                conn.execute(
+                    "INSERT OR IGNORE INTO suppressions (email, reason, created_at) VALUES (?, ?, ?)",
+                    (sp["email"].strip().lower(), sp.get("reason", "UNSUBSCRIBE"), sp.get("created_at") or now),
+                )
+    if isinstance(snapshot.get("settings"), dict):
+        update_workspace_settings(snapshot["settings"])
+    return {"restored_leads": len(id_map), "restored_sequences": restored_seqs, "restored_suppressions": len(supps_in)}
 
 
 def get_analytics() -> Dict[str, Any]:
@@ -481,6 +736,10 @@ def get_analytics() -> Dict[str, Any]:
         booked_total = conn.execute("SELECT COUNT(*) FROM leads WHERE stage IN ('BOOKED','WON')").fetchone()[0]
         seq_sent = conn.execute("SELECT COUNT(*) FROM sequences WHERE status IN ('SENT','REPLIED')").fetchone()[0]
         seq_replied = conn.execute("SELECT COUNT(*) FROM sequences WHERE status = 'REPLIED'").fetchone()[0]
+        seq_scheduled = conn.execute("SELECT COUNT(*) FROM sequences WHERE status = 'SCHEDULED'").fetchone()[0]
+        seq_opened = conn.execute("SELECT COUNT(*) FROM sequences WHERE COALESCE(opened_count, 0) > 0").fetchone()[0]
+        seq_clicked = conn.execute("SELECT COUNT(*) FROM sequences WHERE COALESCE(clicked_count, 0) > 0").fetchone()[0]
+        suppressed_total = conn.execute("SELECT COUNT(*) FROM suppressions").fetchone()[0]
         ab_stats = {}
         for var in ("A", "B"):
             v_sent = conn.execute(
@@ -489,9 +748,14 @@ def get_analytics() -> Dict[str, Any]:
             v_rep = conn.execute(
                 "SELECT COUNT(*) FROM sequences WHERE variant = ? AND status = 'REPLIED'", (var,)
             ).fetchone()[0]
+            v_open = conn.execute(
+                "SELECT COUNT(*) FROM sequences WHERE variant = ? AND COALESCE(opened_count, 0) > 0", (var,)
+            ).fetchone()[0]
             ab_stats[var] = {
                 "sent": v_sent,
+                "opened": v_open,
                 "replied": v_rep,
+                "open_rate": round((v_open / v_sent * 100), 1) if v_sent else 0.0,
                 "reply_rate": round((v_rep / v_sent * 100), 1) if v_sent else 0.0,
             }
         recent_events = [
@@ -508,8 +772,14 @@ def get_analytics() -> Dict[str, Any]:
         "by_stage": {s: by_stage.get(s, 0) for s in STAGES},
         "sequences_total": seq_total,
         "sequences_sent": seq_sent,
+        "sequences_scheduled": seq_scheduled,
+        "sequences_opened": seq_opened,
+        "sequences_clicked": seq_clicked,
+        "suppressed_total": suppressed_total,
         "calls_total": calls_total,
         "booked_total": booked_total,
+        "open_rate": round((seq_opened / seq_sent * 100), 1) if seq_sent else 0.0,
+        "click_rate": round((seq_clicked / seq_sent * 100), 1) if seq_sent else 0.0,
         "reply_rate": round((seq_replied / seq_sent * 100), 1) if seq_sent else 0.0,
         "ab_stats": ab_stats,
         "recent_events": recent_events,

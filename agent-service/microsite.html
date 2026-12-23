@@ -132,7 +132,7 @@
   <div class="brand"><div class="mark" id="brand-mark">K</div><span id="brand-label">Kova GTM · Private Client Brief</span></div>
   <div style="display:flex;gap:10px;align-items:center">
     <span class="pill pill-accent" id="nav-company-pill">Loading…</span>
-    <button class="btn-primary" id="top-book-btn" onclick="bookWalkthrough()">Book 15-Min Walkthrough</button>
+    <button class="btn-primary" id="top-book-btn" onclick="openBookForm()">Book 15-Min Walkthrough</button>
   </div>
 </nav>
 
@@ -144,12 +144,25 @@
       <h1 id="h-title">Digital Conversion & AI Revenue Audit</h1>
       <p id="h-summary">Analyzing your website, local competitors, and conversion leaks…</p>
       <div class="cta-row">
-        <button class="btn-primary" onclick="bookWalkthrough()" id="hero-book-btn">Book 15-Min Walkthrough →</button>
+        <button class="btn-primary" onclick="openBookForm()" id="hero-book-btn">Book 15-Min Walkthrough →</button>
         <a class="btn" id="pdf-btn" href="#" target="_blank" style="display:none">Download Executive PDF ↗</a>
         <a class="btn" href="#ai-sandbox">Try Your AI Receptionist ↓</a>
       </div>
+      <div id="book-form-box" style="display:none;margin-top:14px;padding:16px;border-radius:12px;background:var(--subtle);border:1px solid var(--border)">
+        <div style="font-weight:700;font-size:14px;margin-bottom:8px">Lock In Your 15-Min Custom AI Walkthrough</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <input id="bf-name" placeholder="Your Name *" style="padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px" />
+          <input id="bf-email" placeholder="Work Email *" style="padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px" />
+          <input id="bf-phone" placeholder="Direct Phone / WhatsApp" style="padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px" />
+          <input id="bf-time" placeholder="Preferred Day / Time (e.g. Thu 2pm)" style="padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button onclick="document.getElementById('book-form-box').style.display='none'">Cancel</button>
+          <button class="btn-primary" onclick="submitBookWalkthrough()">Confirm Walkthrough →</button>
+        </div>
+      </div>
       <div id="book-confirm" style="display:none;margin-top:12px;padding:10px 14px;border-radius:9px;background:var(--good-soft);color:var(--good);font-size:13px;font-weight:600">
-        ✓ Walkthrough request logged! Our team has been notified immediately and will send your calendar invite shortly.
+        ✓ Walkthrough confirmed! Our team has your details and will send your calendar invite shortly.
       </div>
     </div>
 
@@ -217,6 +230,7 @@
       <div class="roi-box">
         <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:#A8A29E">Estimated Recoverable Monthly Revenue</div>
         <div class="roi-num mono" id="roi-monthly">$6,825 / mo</div>
+        <div id="roi-formula-note" style="font-size:12px;color:#E7E5E4;margin-bottom:12px"></div>
         <div style="display:flex;gap:22px;font-size:13px;color:#D6D3D1">
           <div><div style="font-size:11px;color:#A8A29E">Annual Impact</div><b class="mono" id="roi-annual">$81,900 / yr</b></div>
           <div><div style="font-size:11px;color:#A8A29E">Est. Payback Period</div><b class="mono" id="roi-payback" style="color:#6EE7B7">~9 days</b></div>
@@ -344,6 +358,18 @@ async function init() {
       </tbody>
     </table>`;
 
+  if (e.roi_formula) {
+    document.getElementById('roi-formula-note').textContent = 'Audit Baseline: ' + e.roi_formula;
+    const mTicket = e.roi_formula.match(/\$([0-9,]+)\s+avg/);
+    if (mTicket) {
+      const parsedVal = Number(mTicket[1].replace(/,/g, ''));
+      if (parsedVal >= 100 && parsedVal <= 10000) document.getElementById('s-val').value = parsedVal;
+    }
+  }
+  if (leadData.contact_name) document.getElementById('bf-name').value = leadData.contact_name;
+  if (leadData.email) document.getElementById('bf-email').value = leadData.email;
+  if (leadData.phone) document.getElementById('bf-phone').value = leadData.phone;
+
   // AI Receptionist welcome
   document.getElementById('chat-header-title').textContent = `${leadData.company} · 24/7 AI Receptionist`;
   document.getElementById('bot-sub').textContent = `Trained live on ${leadData.domain || leadData.company}'s website — test it just like a real customer.`;
@@ -407,12 +433,28 @@ async function sendChat() {
   }
 }
 
-async function bookWalkthrough() {
-  await fetch('/api/v3/microsite/' + encodeURIComponent(SLUG) + '/book', { method: 'POST' });
+function openBookForm() {
+  const box = document.getElementById('book-form-box');
+  box.style.display = 'block';
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function submitBookWalkthrough() {
+  const payload = {
+    name: document.getElementById('bf-name').value.trim(),
+    email: document.getElementById('bf-email').value.trim(),
+    phone: document.getElementById('bf-phone').value.trim(),
+    preferred_time: document.getElementById('bf-time').value.trim()
+  };
+  const res = await fetch('/api/v3/microsite/' + encodeURIComponent(SLUG) + '/book', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
+  });
+  const d = await res.json().catch(() => ({}));
+  document.getElementById('book-form-box').style.display = 'none';
   document.getElementById('book-confirm').style.display = 'block';
-  document.getElementById('hero-book-btn').textContent = '✓ Walkthrough Requested';
-  document.getElementById('top-book-btn').textContent = '✓ Requested';
-  const url = leadData?.workspace_settings?.booking_url;
+  document.getElementById('hero-book-btn').textContent = '✓ Walkthrough Confirmed';
+  document.getElementById('top-book-btn').textContent = '✓ Confirmed';
+  const url = d.booking_url || leadData?.workspace_settings?.booking_url;
   if (url && url.startsWith('http')) {
     window.open(url, '_blank');
   }

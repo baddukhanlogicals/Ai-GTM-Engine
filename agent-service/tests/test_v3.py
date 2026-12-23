@@ -399,3 +399,133 @@ def test_defensible_niche_roi_math():
     medspa_roi = enricher.estimate_defensible_roi("Med Spas", has_paid_ads=False, review_count=0, missing_chat=True, missing_booking=False)
     assert solar_roi["avg_ticket_usd"] > medspa_roi["avg_ticket_usd"]
     assert "uncaptured after-hours inquiries/mo" in solar_roi["roi_formula"]
+
+
+def test_drip_campaign_open_click_tracking_and_unsubscribe_suppression(client, monkeypatch):
+    from v3 import mailer, router
+
+    sent_log = []
+
+    async def fake_send(to_email, subject, body, html_body="", unsubscribe_url=""):
+        if mailer.db.is_suppressed(to_email):
+            raise RuntimeError("Blocked: suppressed")
+        sent_log.append({"to": to_email, "html": html_body, "unsub": unsubscribe_url})
+        return {"sent": True, "provider": "mock", "from_email": "sales@agency.io", "message_id": "m1"}
+
+    monkeypatch.setattr(router, "send_outreach_email", fake_send)
+
+    lead = client.post("/api/v3/leads", json={
+        "company": "Drip Dental",
+        "website": "https://dripdental.example",
+        "email": "dr.cole@dripdental.example",
+    }).json()
+    lid = lead["id"]
+
+    sch = client.post(f"/api/v3/leads/{lid}/schedule-campaign", json={"variant": "A"})
+    assert sch.status_code == 200
+    assert sch.json()["scheduled_touches"] >= 1
+
+    # Run due drip queue (Day 0 step should fire immediately)
+    run_res = client.post("/api/v3/campaigns/run-due")
+    assert run_res.status_code == 200
+    assert run_res.json()["sent_now"] == 1
+    seq_id = run_res.json()["sent_sequence_ids"][0]
+    assert "track/open/" in sent_log[0]["html"]
+    assert "unsubscribe" in sent_log[0]["unsub"]
+
+    # Open pixel & Click redirect
+    op = client.get(f"/api/v3/track/open/{seq_id}.gif")
+    assert op.status_code == 200
+    assert op.headers["content-type"] == "image/gif"
+
+    clk = client.get(f"/api/v3/track/click/{seq_id}?u=/p/test", follow_redirects=False)
+    assert clk.status_code == 302
+
+    refreshed = client.get(f"/api/v3/leads/{lid}").json()
+    seq_obj = next(s for s in refreshed["sequences"] if s["id"] == seq_id)
+    assert seq_obj["opened_count"] == 1
+    assert seq_obj["clicked_count"] == 1
+
+    # 1-Click Unsubscribe adds to permanent Do-Not-Contact list & blocks future sends
+    unsub = client.get("/api/v3/unsubscribe?email=dr.cole@dripdental.example")
+    assert unsub.status_code == 200
+    supps = client.get("/api/v3/suppressions").json()["suppressions"]
+    assert any(s["email"] == "dr.cole@dripdental.example" for s in supps)
+
+    blocked = client.post(f"/api/v3/sequences/{seq_id}/send", json={"to_email": "dr.cole@dripdental.example"})
+    assert blocked.status_code == 400
+
+
+def test_inbound_reply_webhook_classifies_and_stops_drip(client):
+    lead = client.post("/api/v3/leads", json={
+        "company": "Inbound Solar",
+        "website": "https://inboundsolar.example",
+        "email": "ceo@inboundsolar.example",
+    }).json()
+    client.post(f"/api/v3/leads/{lead['id']}/schedule-campaign", json={"variant": "A"})
+
+    wh = client.post("/api/v3/webhooks/inbound-reply", json={
+        "from_email": "CEO <ceo@inboundsolar.example>",
+        "subject": "Re: Audit",
+        "text": "Sounds great, I am interested! Let's book a call Thursday.",
+    })
+    assert wh.status_code == 200
+    assert wh.json()["classification"]["category"] == "INTERESTED"
+    assert wh.json()["cancelled_touches"] >= 1
+    assert client.get(f"/api/v3/leads/{lead['id']}").json()["stage"] == "REPLIED"
+
+
+def test_csv_bulk_import_and_deduplication(client):
+    csv_data = (
+        "Company Name,Website,Contact,Email Address,Phone,Industry,City\n"
+        "Alpha MedSpa,https://alphamedspa.example,Lisa Ray,lisa@alphamedspa.example,512-555-0101,Med Spas,Austin\n"
+        "Alpha MedSpa Dup,https://www.alphamedspa.example,Lisa Ray,lisa@alphamedspa.example,512-555-0101,Med Spas,Austin\n"
+        "Beta Roofing,https://betaroofing.example,Tom Hall,tom@betaroofing.example,512-555-0102,Roofing,Dallas\n"
+    )
+    imp = client.post("/api/v3/leads/import-csv", json={"csv_text": csv_data})
+    assert imp.status_code == 200
+    assert imp.json()["imported_count"] == 2
+    assert imp.json()["skipped_duplicates"] == 1
+
+
+def test_microsite_lead_capture_booking_and_snapshot_backup_restore(client):
+    lead = client.post("/api/v3/leads", json={
+        "company": "Capture Clinic",
+        "website": "https://captureclinic.example",
+    }).json()
+    slug = lead["microsite_slug"]
+
+    bk = client.post(f"/api/v3/microsite/{slug}/book", json={
+        "name": "Dr. Amir Khan",
+        "email": "amir@captureclinic.example",
+        "phone": "+1 512-555-0999",
+        "preferred_time": "Friday 3pm",
+    })
+    assert bk.status_code == 200
+    updated = client.get(f"/api/v3/leads/{lead['id']}").json()
+    assert updated["stage"] == "BOOKED"
+    assert updated["contact_name"] == "Dr. Amir Khan"
+    assert updated["email"] == "amir@captureclinic.example"
+    assert "Friday 3pm" in updated["notes"]
+
+    snap = client.get("/api/v3/snapshot/export").json()
+    assert len(snap["leads"]) >= 1
+    client.delete(f"/api/v3/leads/{lead['id']}")
+    rest = client.post("/api/v3/snapshot/restore", json=snap)
+    assert rest.status_code == 200
+    assert rest.json()["restored_leads"] >= 1
+
+
+def test_admin_passcode_lock_blocks_unauthorized_writes(client):
+    lead = client.post("/api/v3/leads", json={"company": "Locked Co", "website": "https://locked.example"}).json()
+    up = client.put("/api/v3/settings", json={"admin_passcode": "pin-9988"})
+    assert up.status_code == 200
+    assert up.json()["has_admin_passcode"] is True
+
+    # Delete without passcode -> 401
+    unauth = client.delete(f"/api/v3/leads/{lead['id']}")
+    assert unauth.status_code == 401
+
+    # Delete with valid X-Workspace-Passcode -> 200
+    ok = client.delete(f"/api/v3/leads/{lead['id']}", headers={"X-Workspace-Passcode": "pin-9988"})
+    assert ok.status_code == 200

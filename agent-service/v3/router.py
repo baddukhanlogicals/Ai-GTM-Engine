@@ -8,10 +8,11 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from urllib.parse import quote_plus
 import edge_tts
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 import auditor as _auditor
@@ -114,10 +115,50 @@ class WorkspaceSettingsIn(BaseModel):
     smtp_port: Optional[int] = None
     smtp_user: Optional[str] = None
     smtp_pass: Optional[str] = None
+    daily_send_cap: Optional[int] = None
+    admin_passcode: Optional[str] = None
 
 
 class TestEmailIn(BaseModel):
     to_email: str
+
+
+class ScheduleCampaignIn(BaseModel):
+    variant: str = "A"
+
+
+class InboundReplyWebhookIn(BaseModel):
+    from_email: str
+    subject: str = ""
+    text: str
+
+
+class CsvImportIn(BaseModel):
+    csv_text: str
+    default_niche: str = ""
+    default_location: str = ""
+
+
+class MicrositeBookIn(BaseModel):
+    name: str = ""
+    email: str = ""
+    phone: str = ""
+    preferred_time: str = ""
+    notes: str = ""
+
+
+_TRANSPARENT_GIF = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+
+
+def _enforce_admin_passcode(request: Request) -> None:
+    """Optional Workspace Passcode Guard: blocks unauthorized writes/sends when admin_passcode is enabled."""
+    ws = db.get_workspace_settings(include_secrets=True)
+    pin = (ws.get("admin_passcode") or "").strip()
+    if not pin:
+        return
+    supplied = (request.headers.get("X-Workspace-Passcode") or "").strip()
+    if supplied != pin:
+        raise HTTPException(status_code=401, detail="Workspace is passcode-locked. Provide a valid X-Workspace-Passcode.")
 
 
 class BatchAuditIn(BaseModel):
@@ -250,7 +291,8 @@ async def api_get_settings():
 
 
 @router.put("/settings")
-async def api_update_settings(payload: WorkspaceSettingsIn):
+async def api_update_settings(payload: WorkspaceSettingsIn, request: Request):
+    _enforce_admin_passcode(request)
     return db.update_workspace_settings(payload.model_dump(exclude_none=True))
 
 
@@ -461,7 +503,8 @@ async def api_update_stage(lead_id: int, payload: StageUpdateIn):
 
 
 @router.delete("/leads/{lead_id}")
-async def api_delete_lead(lead_id: int):
+async def api_delete_lead(lead_id: int, request: Request):
+    _enforce_admin_passcode(request)
     if not db.delete_lead(lead_id):
         raise HTTPException(status_code=404, detail="Lead not found")
     return {"deleted": True, "id": lead_id}
@@ -587,8 +630,40 @@ async def api_mailer_status():
     return get_mailer_status()
 
 
+def _compose_tracked_email(seq: Dict[str, Any], lead: Dict[str, Any], base_url: str, to_email: str, include_microsite: bool = True) -> tuple[str, str, str]:
+    """Build plain-text + tracked HTML email with 1x1 open pixel, click tracking, and CAN-SPAM 1-click unsubscribe."""
+    import html as _html
+    text_body = seq["body"]
+    ms_url = f"{base_url}/p/{lead['microsite_slug']}" if (include_microsite and lead.get("microsite_slug")) else ""
+    tracked_ms_url = f"{base_url}/api/v3/track/click/{seq['id']}?u={quote_plus(ms_url)}" if ms_url else ""
+    unsub_url = f"{base_url}/api/v3/unsubscribe?email={quote_plus(to_email)}"
+    pixel_url = f"{base_url}/api/v3/track/open/{seq['id']}.gif"
+
+    if ms_url:
+        text_body += f"\n\nView your private audit & live AI receptionist demo:\n{ms_url}"
+    text_body += f"\n\n---\nTo opt out of future audit notes: {unsub_url}"
+
+    paras_html = "".join(f"<p style='margin:0 0 12px 0'>{_html.escape(p)}</p>" for p in seq["body"].split("\n\n") if p.strip())
+    cta_html = (
+        f"<p style='margin:16px 0'><a href='{_html.escape(tracked_ms_url)}' style='color:#C85A2B;font-weight:600'>"
+        f"View your private audit &amp; live AI receptionist demo &rarr;</a></p>"
+        if tracked_ms_url else ""
+    )
+    html_body = (
+        f"<div style='font-family:-apple-system,Segoe UI,sans-serif;font-size:14px;line-height:1.55;color:#161514;max-width:600px'>"
+        f"{paras_html}{cta_html}"
+        f"<hr style='border:none;border-top:1px solid #e5e7eb;margin:22px 0 10px'/>"
+        f"<div style='font-size:11.5px;color:#71717a'>Don't want future audit notes? "
+        f"<a href='{_html.escape(unsub_url)}' style='color:#71717a'>Unsubscribe in 1 click</a>.</div>"
+        f"<img src='{_html.escape(pixel_url)}' width='1' height='1' alt='' style='display:none' />"
+        f"</div>"
+    )
+    return text_body, html_body, unsub_url
+
+
 @router.post("/sequences/{seq_id}/send")
 async def api_send_sequence_email(seq_id: int, request: Request, payload: SendSequenceIn = SendSequenceIn()):
+    _enforce_admin_passcode(request)
     _enforce_rate_limit(request, "send_email", max_requests=15, window_sec=60)
     seq = db.get_sequence(seq_id)
     if not seq:
@@ -601,17 +676,24 @@ async def api_send_sequence_email(seq_id: int, request: Request, payload: SendSe
     if not to_email or "@" not in to_email:
         raise HTTPException(status_code=400, detail="No valid recipient email found. Enter a recipient email to send.")
 
-    body = seq["body"]
-    if payload.include_microsite_link and lead.get("microsite_slug"):
-        base_url = str(request.base_url).rstrip("/")
-        body += f"\n\nView your private audit & live AI receptionist demo:\n{base_url}/p/{lead['microsite_slug']}"
+    base_url = str(request.base_url).rstrip("/")
+    text_body, html_body, unsub_url = _compose_tracked_email(
+        seq, lead, base_url, to_email, include_microsite=payload.include_microsite_link
+    )
 
+    import inspect as _inspect
     try:
-        delivery = await send_outreach_email(to_email=to_email, subject=seq["subject"], body=body)
+        params = _inspect.signature(send_outreach_email).parameters
+        if "html_body" in params:
+            delivery = await send_outreach_email(
+                to_email=to_email, subject=seq["subject"], body=text_body, html_body=html_body, unsubscribe_url=unsub_url
+            )
+        else:
+            delivery = await send_outreach_email(to_email=to_email, subject=seq["subject"], body=text_body)
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    db.update_sequence_status(seq_id, "SENT")
+    db.mark_sequence_sent(seq_id)
     if lead.get("stage") in ("NEW", "AUDITED"):
         db.update_lead(lead["id"], {"stage": "OUTREACH"})
     db.log_event(lead["id"], "EMAIL_SENT", f"Sent Step {seq['step_number']} ({seq['variant']}) to {to_email} via {delivery['provider']}")
@@ -632,6 +714,8 @@ async def api_classify_reply(lead_id: int, payload: ClassifyReplyIn):
     cancelled = 0
     if result.get("cancel_pending_touches"):
         cancelled = db.cancel_pending_sequences(lead_id)
+    if result.get("category") == "UNSUBSCRIBE" and lead.get("email"):
+        db.add_suppression(lead["email"], reason="REPLY_UNSUBSCRIBE")
 
     db.log_event(
         lead_id,
@@ -640,6 +724,272 @@ async def api_classify_reply(lead_id: int, payload: ClassifyReplyIn):
         + (f" • Cancelled {cancelled} pending touch(es)" if cancelled else ""),
     )
     return {**result, "cancelled_touches": cancelled, "lead": db.get_lead(lead_id)}
+
+
+@router.post("/leads/{lead_id}/schedule-campaign")
+async def api_schedule_campaign(lead_id: int, request: Request, payload: ScheduleCampaignIn = ScheduleCampaignIn()):
+    _enforce_admin_passcode(request)
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    if not lead.get("sequences"):
+        out = await generate_multistep_sequence_with_critic(lead, lead.get("enrichment") or {})
+        db.save_sequences(lead_id, out["sequences"])
+    scheduled = db.schedule_lead_campaign(lead_id, variant=payload.variant if payload.variant in ("A", "B") else "A")
+    if lead.get("stage") in ("NEW", "AUDITED"):
+        db.update_lead(lead_id, {"stage": "OUTREACH"})
+    return {"lead_id": lead_id, "scheduled_touches": len([s for s in scheduled if s["status"] == "SCHEDULED"]), "sequences": scheduled}
+
+
+@router.post("/campaigns/run-due")
+async def api_run_due_campaigns(request: Request):
+    """Execute all due SCHEDULED drip emails while enforcing daily warmup cap & Do-Not-Contact suppressions."""
+    _enforce_admin_passcode(request)
+    ws = db.get_workspace_settings()
+    cap = int(ws.get("daily_send_cap") or 40)
+    queue = db.get_due_scheduled_sequences(daily_cap=cap)
+    base_url = str(request.base_url).rstrip("/")
+    sent_ids: List[int] = []
+    skipped_reasons: List[str] = []
+
+    for item in queue["due"]:
+        to_email = (item.get("lead_email") or "").strip()
+        if not to_email or "@" not in to_email:
+            skipped_reasons.append(f"Seq #{item['id']}: missing recipient email")
+            continue
+        if db.is_suppressed(to_email):
+            db.update_sequence_status(item["id"], "CANCELLED")
+            skipped_reasons.append(f"Seq #{item['id']}: {to_email} suppressed")
+            continue
+        lead = db.get_lead(item["lead_id"]) or {"id": item["lead_id"], "microsite_slug": item.get("microsite_slug", "")}
+        text_body, html_body, unsub_url = _compose_tracked_email(item, lead, base_url, to_email, include_microsite=True)
+        try:
+            await send_outreach_email(to_email=to_email, subject=item["subject"], body=text_body, html_body=html_body, unsubscribe_url=unsub_url)
+            db.mark_sequence_sent(item["id"])
+            sent_ids.append(item["id"])
+            db.log_event(item["lead_id"], "DRIP_EMAIL_SENT", f"Auto-sent scheduled Step {item['step_number']} to {to_email}")
+        except Exception as exc:
+            skipped_reasons.append(f"Seq #{item['id']}: {str(exc)[:90]}")
+
+    return {
+        "daily_cap": cap,
+        "sent_today_before": queue["sent_today"],
+        "sent_now": len(sent_ids),
+        "sent_sequence_ids": sent_ids,
+        "skipped": skipped_reasons,
+    }
+
+
+@router.get("/track/open/{seq_id}.gif")
+async def api_track_open(seq_id: int):
+    db.record_sequence_open(seq_id)
+    return Response(content=_TRANSPARENT_GIF, media_type="image/gif", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/track/click/{seq_id}")
+async def api_track_click(seq_id: int, u: str = Query("/")):
+    db.record_sequence_click(seq_id)
+    safe_target = u if (u.startswith(("http://", "https://", "/"))) else "/"
+    return RedirectResponse(url=safe_target, status_code=302)
+
+
+@router.api_route("/unsubscribe", methods=["GET", "POST"], response_class=HTMLResponse)
+async def api_unsubscribe(email: str = Query("")):
+    clean_e = (email or "").strip().lower()
+    if clean_e and "@" in clean_e:
+        db.add_suppression(clean_e, reason="ONE_CLICK_UNSUBSCRIBE")
+    return HTMLResponse(
+        content=(
+            "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Unsubscribed</title></head>"
+            "<body style='font-family:-apple-system,sans-serif;max-width:480px;margin:80px auto;text-align:center;color:#18181b'>"
+            "<h2>You've been unsubscribed</h2>"
+            f"<p style='color:#52525b'>{clean_e or 'Your email'} has been added to our permanent Do-Not-Contact suppression list and any pending follow-ups were cancelled.</p>"
+            "</body></html>"
+        )
+    )
+
+
+@router.get("/suppressions")
+async def api_list_suppressions():
+    return {"suppressions": db.list_suppressions()}
+
+
+@router.post("/webhooks/inbound-reply")
+async def api_inbound_reply_webhook(payload: InboundReplyWebhookIn):
+    """Autonomous Inbound Email Reply Webhook (Resend / SendGrid / Zapier / Make): auto-classifies & stops drip."""
+    raw_from = (payload.from_email or "").strip()
+    m = (raw_from.split("<")[-1].rstrip(">") if "<" in raw_from else raw_from).strip().lower()
+    lead = db.find_lead_by_email(m)
+    if not lead:
+        raise HTTPException(status_code=404, detail=f"No matching CRM lead found for sender '{m}'")
+
+    classification = await classify_prospect_reply(lead, payload.text)
+    rec_stage = classification.get("recommended_stage")
+    if rec_stage in db.STAGES:
+        db.update_lead(lead["id"], {"stage": rec_stage})
+
+    cancelled = 0
+    if classification.get("cancel_pending_touches"):
+        cancelled = db.cancel_pending_sequences(lead["id"])
+    if classification.get("category") == "UNSUBSCRIBE":
+        db.add_suppression(m, reason="INBOUND_WEBHOOK_UNSUBSCRIBE")
+
+    # Mark most recent SENT sequence as REPLIED for A/B attribution!
+    with db.get_conn() as conn:
+        last_sent = conn.execute(
+            "SELECT id FROM sequences WHERE lead_id = ? AND status = 'SENT' ORDER BY id DESC LIMIT 1",
+            (lead["id"],),
+        ).fetchone()
+        if last_sent and classification.get("category") != "OUT_OF_OFFICE":
+            conn.execute("UPDATE sequences SET status = 'REPLIED', updated_at = ? WHERE id = ?", (db._now(), last_sent["id"]))
+
+    db.log_event(
+        lead["id"],
+        "INBOUND_WEBHOOK_REPLY",
+        f"Auto-classified reply from {m} as {classification.get('category')} • Cancelled {cancelled} drip touch(es)",
+    )
+    slack_url = os.getenv("ALERT_WEBHOOK_URL", "").strip()
+    if slack_url.startswith("https://hooks.slack.com/"):
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                await client.post(
+                    slack_url,
+                    json={"text": f"*[INBOUND REPLY | {classification.get('category')}]* {lead['company']} ({m})\n>{payload.text[:180]}"},
+                )
+        except Exception:
+            pass
+
+    return {"matched_lead_id": lead["id"], "company": lead["company"], "cancelled_touches": cancelled, "classification": classification}
+
+
+@router.post("/leads/import-csv")
+async def api_import_csv(payload: CsvImportIn, request: Request):
+    _enforce_admin_passcode(request)
+    raw = (payload.csv_text or "").strip()
+    if not raw:
+        raise HTTPException(status_code=400, detail="CSV text is empty")
+    reader = csv.DictReader(io.StringIO(raw))
+    imported: List[Dict[str, Any]] = []
+    skipped_dups = 0
+
+    def _pick_col(row: Dict[str, Any], aliases: List[str]) -> str:
+        lower_row = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+        for a in aliases:
+            if a in lower_row and lower_row[a]:
+                return lower_row[a]
+        return ""
+
+    for row in reader:
+        company = _pick_col(row, ["company", "company name", "organization", "business", "account", "name"])
+        website = _pick_col(row, ["website", "domain", "url", "company url", "site"])
+        email = _pick_col(row, ["email", "email address", "work email", "contact email"])
+        phone = _pick_col(row, ["phone", "phone number", "mobile", "direct phone"])
+        contact = _pick_col(row, ["contact_name", "contact", "full name", "first name", "owner", "founder"])
+        role = _pick_col(row, ["role", "title", "job title", "position"])
+        niche = _pick_col(row, ["niche", "industry", "category"]) or payload.default_niche
+        location = _pick_col(row, ["location", "city", "state", "country"]) or payload.default_location
+
+        domain = clean_domain(website) or (email.split("@", 1)[1].lower() if ("@" in email and email.split("@", 1)[1].lower() not in ("gmail.com", "yahoo.com", "outlook.com")) else "")
+        if not company and domain:
+            company = domain.split(".")[0].capitalize()
+        if not company:
+            continue
+        if domain and db.find_lead_by_domain(domain):
+            skipped_dups += 1
+            continue
+        lead = db.create_lead({
+            "company": company,
+            "website": website or (f"https://{domain}" if domain else ""),
+            "domain": domain,
+            "contact_name": contact,
+            "email": email,
+            "phone": phone,
+            "role": role,
+            "niche": niche,
+            "location": location,
+            "stage": "NEW",
+        })
+        db.ensure_microsite_slug(lead["id"])
+        imported.append(lead)
+
+    return {"imported_count": len(imported), "skipped_duplicates": skipped_dups, "leads": imported}
+
+
+async def _push_lead_to_hubspot(lead: Dict[str, Any]) -> Dict[str, Any]:
+    token = os.getenv("HUBSPOT_API_KEY", "").strip()
+    if not token or "your_" in token.lower():
+        raise HTTPException(status_code=400, detail="HUBSPOT_API_KEY is not configured in environment variables.")
+    email = (lead.get("email") or "").strip()
+    if not email or "@" not in email:
+        email = f"lead-{lead['id']}@{lead.get('domain') or 'prospect.invalid'}"
+    parts = (lead.get("contact_name") or lead.get("company") or "Prospect").split(" ", 1)
+    first_name = parts[0]
+    last_name = parts[1] if len(parts) > 1 else ""
+    props = {
+        "email": email,
+        "firstname": first_name,
+        "lastname": last_name,
+        "company": lead.get("company", ""),
+        "website": lead.get("website", ""),
+        "phone": lead.get("phone", ""),
+        "jobtitle": lead.get("role", ""),
+        "lifecyclestage": "salesqualifiedlead" if lead.get("tier") == "HOT" else "marketingqualifiedlead",
+    }
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        r = await client.post("https://api.hubapi.com/crm/v3/objects/contacts", headers=headers, json={"properties": props})
+        if r.status_code == 409:
+            # Already exists in HubSpot — update via email identifier!
+            r_up = await client.patch(
+                f"https://api.hubapi.com/crm/v3/objects/contacts/{quote_plus(email)}?idProperty=email",
+                headers=headers,
+                json={"properties": props},
+            )
+            if r_up.status_code < 300:
+                db.log_event(lead["id"], "HUBSPOT_SYNCED", f"Updated contact {email} in HubSpot CRM")
+                return {"synced": True, "action": "updated", "hubspot_id": r_up.json().get("id", "")}
+        if r.status_code < 300:
+            hid = r.json().get("id", "")
+            db.log_event(lead["id"], "HUBSPOT_SYNCED", f"Created contact {email} in HubSpot CRM (#{hid})")
+            return {"synced": True, "action": "created", "hubspot_id": hid}
+        raise HTTPException(status_code=502, detail=f"HubSpot API error ({r.status_code}): {r.text[:160]}")
+
+
+@router.post("/leads/{lead_id}/hubspot-sync")
+async def api_hubspot_sync_one(lead_id: int, request: Request):
+    _enforce_admin_passcode(request)
+    lead = db.get_lead(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return await _push_lead_to_hubspot(lead)
+
+
+@router.post("/leads/hubspot-sync-hot")
+async def api_hubspot_sync_hot(request: Request):
+    _enforce_admin_passcode(request)
+    hot_leads = [l for l in db.list_leads() if l.get("tier") == "HOT"][:25]
+    synced, errors = 0, []
+    for l in hot_leads:
+        try:
+            await _push_lead_to_hubspot(l)
+            synced += 1
+        except Exception as exc:
+            errors.append(f"{l.get('company')}: {getattr(exc, 'detail', str(exc))}")
+    return {"synced_count": synced, "attempted": len(hot_leads), "errors": errors[:5]}
+
+
+@router.get("/snapshot/export")
+async def api_export_snapshot():
+    return db.export_workspace_snapshot()
+
+
+@router.post("/snapshot/restore")
+async def api_restore_snapshot(request: Request):
+    _enforce_admin_passcode(request)
+    data = await request.json()
+    if not isinstance(data, dict) or "leads" not in data:
+        raise HTTPException(status_code=400, detail="Invalid workspace snapshot JSON")
+    return db.import_workspace_snapshot(data)
 
 
 @router.patch("/sequences/{seq_id}/status")
@@ -1097,13 +1447,29 @@ async def api_microsite_chat(slug: str, payload: MicrositeChatIn, request: Reque
 
 
 @router.post("/microsite/{slug}/book")
-async def api_microsite_book(slug: str):
+async def api_microsite_book(slug: str, payload: MicrositeBookIn = MicrositeBookIn()):
     lead = db.get_lead_by_slug(slug)
     if not lead:
         raise HTTPException(status_code=404, detail="Microsite not found")
-    db.update_lead(lead["id"], {"stage": "BOOKED"})
-    db.log_event(lead["id"], "WALKTHROUGH_BOOKED", f"{lead['company']} clicked Book Walkthrough on their microsite!")
-    return {"booked": True, "lead_id": lead["id"]}
+    upd: Dict[str, Any] = {"stage": "BOOKED"}
+    if payload.name.strip():
+        upd["contact_name"] = payload.name.strip()[:80]
+    if payload.email.strip() and "@" in payload.email:
+        upd["email"] = payload.email.strip()[:120]
+    if payload.phone.strip():
+        upd["phone"] = payload.phone.strip()[:40]
+    extra_note = " | ".join(x for x in [
+        f"Preferred time: {payload.preferred_time.strip()}" if payload.preferred_time.strip() else "",
+        f"Note: {payload.notes.strip()}" if payload.notes.strip() else "",
+    ] if x)
+    if extra_note:
+        upd["notes"] = ((lead.get("notes") or "") + ("\n" if lead.get("notes") else "") + f"[BOOKING] {extra_note}")[:800]
+    db.update_lead(lead["id"], upd)
+    db.cancel_pending_sequences(lead["id"])
+    who = payload.name.strip() or lead["company"]
+    db.log_event(lead["id"], "WALKTHROUGH_BOOKED", f"{who} booked walkthrough on microsite ({extra_note or 'instant CTA'})!")
+    ws = db.get_workspace_settings()
+    return {"booked": True, "lead_id": lead["id"], "booking_url": ws.get("booking_url", "")}
 
 
 @router.get("/media/{folder}/{filename}")
