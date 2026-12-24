@@ -194,14 +194,14 @@ def estimate_defensible_roi(
 
 
 def _extract_stale_days_from_text(text: str) -> Optional[int]:
-    """Detect relative age strings like '45 weeks ago', '14 months ago', '2 years ago'."""
+    """Detect relative age strings like '6 hours ago', '3 days ago', '45 weeks ago', '14 months ago'."""
     if not text:
         return None
     ages: List[int] = []
-    for m in re.finditer(r"\b(\d{1,3})\s*(day|week|month|year)s?\s+ago\b", text, re.I):
+    for m in re.finditer(r"\b(\d{1,3})\s*(hour|day|week|month|year)s?\s+ago\b", text, re.I):
         n = int(m.group(1))
         unit = m.group(2).lower()
-        mult = 1 if unit == "day" else (7 if unit == "week" else (30 if unit == "month" else 365))
+        mult = 0 if unit == "hour" else (1 if unit == "day" else (7 if unit == "week" else (30 if unit == "month" else 365)))
         ages.append(n * mult)
     return min(ages) if ages else None
 
@@ -217,6 +217,18 @@ def _analyze_freshness(
     cur_year = now.year
     newest_dt: Optional[datetime] = None
     evidence: List[str] = []
+
+    if last_mod_header:
+        from email.utils import parsedate_to_datetime
+        try:
+            h_dt = parsedate_to_datetime(last_mod_header)
+            if h_dt.tzinfo is None:
+                h_dt = h_dt.replace(tzinfo=timezone.utc)
+            if h_dt <= now:
+                newest_dt = h_dt
+                evidence.append(f"Server page modified {h_dt.strftime('%Y-%m-%d')}")
+        except Exception:
+            pass
 
     # 1) Sitemap <lastmod> dates
     if sitemap_text:
@@ -285,6 +297,133 @@ def _analyze_freshness(
         "last_active_days": last_active_days,
         "copyright_year": max_copy_year,
         "freshness_evidence": evidence,
+    }
+
+
+def _format_recency_age(days: Optional[int], copyright_year: Optional[int] = None, has_paid_ads: bool = False) -> str:
+    if days is not None:
+        if days <= 0:
+            return "Active today"
+        if days < 7:
+            return f"Active {days}d ago"
+        if days < 45:
+            return f"Active ~{max(1, days // 7)}w ago"
+        if days <= 365:
+            return f"~{max(1, round(days / 30))}mo ago ({days // 7}w)"
+        return f"{round(days / 365, 1)}yr inactive"
+    if has_paid_ads:
+        return "Live Ads Running"
+    if copyright_year:
+        return f"Site (c) {copyright_year}"
+    return "Live Site Verified"
+
+
+def compute_activity_pulse(
+    fresh: Dict[str, Any],
+    has_paid_ads: bool,
+    ad_pixels: List[str],
+    socials_count: int,
+    reviews_count: int,
+    pages_crawled_count: int,
+    has_chat_or_booking_or_wa: bool,
+    has_hiring: bool,
+    ttfb_ms: int,
+) -> Dict[str, Any]:
+    """
+    Calculate a transparent 0-100% Business Activity Score showing HOW ACTIVE a lead is right now,
+    combining recency timestamps, live ad spend, social footprint, review presence, and web responsiveness.
+    """
+    status = fresh.get("activity_status") or "UNVERIFIED_ACTIVITY"
+    days = fresh.get("last_active_days")
+    copy_yr = fresh.get("copyright_year")
+    cur_year = datetime.now(timezone.utc).year
+
+    if status == "DEAD_OR_UNREACHABLE":
+        return {
+            "activity_score": 5,
+            "activity_level": "DEAD",
+            "activity_label": "Dead / Offline",
+            "last_seen_label": "Website unreachable",
+            "activity_signals": ["Website failed live HTTP reachability or is parked/closed"],
+        }
+
+    pts = 22 if pages_crawled_count >= 2 else 16
+    if ttfb_ms and ttfb_ms < 1500:
+        pts += 4
+
+    if days is not None:
+        if days <= 14:
+            pts += 26
+        elif days <= 45:
+            pts += 22
+        elif days <= 90:
+            pts += 17
+        elif days <= 180:
+            pts += 12
+        else:
+            pts -= 14
+    elif copy_yr:
+        if copy_yr >= cur_year:
+            pts += 16
+        elif copy_yr == cur_year - 1:
+            pts += 10
+        elif copy_yr <= cur_year - 2:
+            pts -= 12
+
+    signals: List[str] = list(fresh.get("freshness_evidence") or [])
+    if has_paid_ads:
+        pts += 20
+        paid_names = [p for p in ad_pixels if p != "Google Analytics 4"]
+        signals.append(f"Live ad spend active ({', '.join(paid_names[:3])})")
+    elif ad_pixels:
+        pts += 7
+        signals.append("Google Analytics 4 tracking active")
+
+    if socials_count >= 3:
+        pts += 13
+        signals.append(f"{socials_count} active social profiles linked")
+    elif socials_count >= 1:
+        pts += 8
+        signals.append(f"{socials_count} social profile(s) linked")
+
+    if reviews_count >= 3:
+        pts += 10
+        signals.append(f"{reviews_count} public review listings indexed")
+    elif reviews_count >= 1:
+        pts += 6
+        signals.append(f"{reviews_count} public review listing(s) indexed")
+
+    if has_hiring:
+        pts += 6
+        signals.append("Active hiring / careers page detected")
+    if has_chat_or_booking_or_wa:
+        pts += 5
+        signals.append("Live booking / chat / WhatsApp widget active")
+    if pages_crawled_count >= 2:
+        signals.append(f"{pages_crawled_count} live pages verified ({ttfb_ms}ms TTFB)")
+
+    if status == "STALE_INACTIVE":
+        score = max(14, min(36, pts))
+        level = "LOW"
+        label = "Low / Stale"
+    else:
+        score = max(38, min(99, pts))
+        if score >= 80:
+            level = "VERY_HIGH"
+            label = "Highly Active"
+        elif score >= 62:
+            level = "HIGH"
+            label = "Active"
+        else:
+            level = "MODERATE"
+            label = "Moderate"
+
+    return {
+        "activity_score": score,
+        "activity_level": level,
+        "activity_label": label,
+        "last_seen_label": _format_recency_age(days, copyright_year=copy_yr, has_paid_ads=has_paid_ads),
+        "activity_signals": signals[:6],
     }
 
 MEDIA_DIR = Path(__file__).resolve().parent.parent / "media"
@@ -435,6 +574,11 @@ async def deep_enrich_website(
 
     if is_dead_site:
         result["activity_status"] = "DEAD_OR_UNREACHABLE"
+        result["activity_score"] = 5
+        result["activity_level"] = "DEAD"
+        result["activity_label"] = "Dead / Offline"
+        result["last_seen_label"] = "Website unreachable"
+        result["activity_signals"] = ["Website failed live HTTP reachability or is parked/closed"]
         result["opportunity_score"] = 10
         result["tier"] = "DISQUALIFIED"
         result["revenue_leak"] = "N/A (Dead / Broken Site)"
@@ -626,6 +770,25 @@ async def deep_enrich_website(
 
     # --- PILLAR 1: ICP FIT (0 - 25) ---
     low_all_txt = (all_html or "").lower()
+    has_hiring_fb = bool(re.search(r"\b(?:we(?:'re| are)\s+hiring|join\s+our\s+team|careers|open\s+positions)\b", low_all_txt))
+    rev_cnt_fb = len(result["reviews_found"]) + (1 if result["schema_org"].get("review_count") else 0)
+    pulse = compute_activity_pulse(
+        fresh=fresh,
+        has_paid_ads=has_paid_ads,
+        ad_pixels=result["ad_pixels"],
+        socials_count=len(all_socials),
+        reviews_count=rev_cnt_fb,
+        pages_crawled_count=len(result["pages_crawled"]),
+        has_chat_or_booking_or_wa=bool(result["has_chat_widget"] or result["has_booking_link"] or result["has_whatsapp"]),
+        has_hiring=has_hiring_fb,
+        ttfb_ms=result["ttfb_ms"],
+    )
+    result["activity_score"] = pulse["activity_score"]
+    result["activity_level"] = pulse["activity_level"]
+    result["activity_label"] = pulse["activity_label"]
+    result["last_seen_label"] = pulse["last_seen_label"]
+    result["activity_signals"] = pulse["activity_signals"]
+
     icp_fit = 8 if result["ssl"] else 5
     niche_tokens = [w for w in re.split(r"[^a-z0-9]+", (niche or "").lower()) if len(w) >= 4 and w not in ("clinics", "companies", "agencies", "firms", "services", "studios", "shops")]
     if not niche_tokens or any(tok in low_all_txt for tok in niche_tokens):

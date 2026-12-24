@@ -343,6 +343,12 @@ async def api_seed_demo():
                 ],
                 "fomo_summary": "2 of 2 nearby Dental Clinic competitors already capture leads with live/AI chat.",
                 "site_context": "Lumina Dental Studio in Austin TX offers teeth whitening, Invisalign, dental implants, and emergency dental care. Open Mon-Fri 8am-5pm.",
+                "activity_status": "ACTIVE_VERIFIED",
+                "activity_score": 92,
+                "activity_level": "VERY_HIGH",
+                "activity_label": "Highly Active",
+                "last_seen_label": "Active 3d ago",
+                "activity_signals": ["Sitemap updated 3d ago", "Live ad spend active (Meta Pixel, Google Ads)", "2 social profiles linked", "Recent Google review activity"],
             },
         },
         {
@@ -368,6 +374,12 @@ async def api_seed_demo():
                 "gaps": ["No 24/7 AI Chat / Lead Capture widget detected", "No instant WhatsApp / SMS lead-response trigger"],
                 "buying_triggers": [{"badge": "HIRING SIGNAL", "severity": "HIGH", "title": "Scaling Outbound Sales Team", "detail": "Active sales & SDR hiring signals indicate budget for AI automation."}],
                 "site_context": "Helios Solar Group installs residential & commercial solar panels and battery storage across Phoenix, AZ with $0-down financing.",
+                "activity_status": "ACTIVE_VERIFIED",
+                "activity_score": 88,
+                "activity_level": "VERY_HIGH",
+                "activity_label": "Highly Active",
+                "last_seen_label": "Active ~1w ago",
+                "activity_signals": ["Active hiring / careers page detected", "Live ad spend active (Google Ads)", "3 active social profiles linked", "Live booking calendar active"],
             },
         },
         {
@@ -393,6 +405,12 @@ async def api_seed_demo():
                 "gaps": ["No instant self-serve booking calendar on homepage", "No 24/7 AI Chat / Lead Capture widget detected"],
                 "buying_triggers": [{"badge": "AD-SPEND BLEEDER", "severity": "CRITICAL", "title": "Meta & TikTok Ads Without Instant Booking", "detail": "High-intent social ad clicks cannot self-book treatments."}],
                 "site_context": "Velvet Glow MedSpa in Miami offers HydraFacials, laser hair removal, Botox, and skin rejuvenation packages.",
+                "activity_status": "ACTIVE_VERIFIED",
+                "activity_score": 84,
+                "activity_level": "VERY_HIGH",
+                "activity_label": "Highly Active",
+                "last_seen_label": "Live Ads Running",
+                "activity_signals": ["Live ad spend active (Meta Pixel, TikTok Pixel)", "2 social profiles linked", "Live WhatsApp widget active"],
             },
         },
     ]
@@ -1162,7 +1180,11 @@ async def api_stream_discover(
                         if _auditor._is_generic_seo_or_location_name(lead.get("company", ""), location=location, niche=niche):
                             upd["company"] = site_nm[:80]
                     lead = db.update_lead(lead["id"], upd)
-                    yield sse("audited", f"   → {lead['company']}: {lead['score']}/100 ({lead['tier']} · {enr.get('activity_status')}) • {len(enr.get('pages_crawled') or [])} pages crawled", {"lead": lead})
+                    yield sse(
+                        "audited",
+                        f"   → {lead['company']}: Score {lead['score']}/100 ({lead['tier']}) · Activity {enr.get('activity_score', 65)}% ({enr.get('activity_label', 'Active')} — {enr.get('last_seen_label', 'Live Site')}) • {len(enr.get('pages_crawled') or [])} pages crawled",
+                        {"lead": lead},
+                    )
                 except Exception as exc:
                     yield sse("audit_warn", f"   → Audit skipped for {lead['company']}: {type(exc).__name__}")
 

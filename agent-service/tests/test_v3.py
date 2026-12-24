@@ -544,10 +544,43 @@ def test_v3_frontend_js_renders_leads_table_and_clean_company_names():
     assert auditor._clean_company_name("New York", "nydentalgroup.com", location="New York, United States", niche="Dental Clinics") == "Nydentalgroup"
     assert auditor._clean_company_name("Dental clinics in New York, NY", "jayisaac.io", location="New York, United States", niche="Dental Clinics") == "Jayisaac"
 
-    # 2. Verify v3.html defines esc() and buildTableHTML() renders enriched leads without JS ReferenceError
+    # 1b. Verify 0-100% Business Activity Pulse scoring differentiates Highly Active vs Stale vs Dead
+    from v3 import enricher as _enr
+    p_high = _enr.compute_activity_pulse(
+        fresh={"activity_status": "ACTIVE_VERIFIED", "last_active_days": 4, "copyright_year": 2026, "freshness_evidence": ["Sitemap last updated 2026-12-20"]},
+        has_paid_ads=True,
+        ad_pixels=["Meta Pixel", "Google Ads"],
+        socials_count=3,
+        reviews_count=4,
+        pages_crawled_count=3,
+        has_chat_or_booking_or_wa=True,
+        has_hiring=True,
+        ttfb_ms=320,
+    )
+    assert p_high["activity_score"] >= 80
+    assert p_high["activity_level"] == "VERY_HIGH"
+    assert "4d ago" in p_high["last_seen_label"]
+
+    p_stale = _enr.compute_activity_pulse(
+        fresh={"activity_status": "STALE_INACTIVE", "last_active_days": 320, "copyright_year": 2021, "freshness_evidence": ["Latest public post/review ~45 weeks ago"]},
+        has_paid_ads=False,
+        ad_pixels=[],
+        socials_count=1,
+        reviews_count=0,
+        pages_crawled_count=1,
+        has_chat_or_booking_or_wa=False,
+        has_hiring=False,
+        ttfb_ms=2100,
+    )
+    assert p_stale["activity_score"] <= 36
+    assert p_stale["activity_level"] == "LOW"
+
+    # 2. Verify v3.html defines esc(), getActivityPulse(), and buildTableHTML() renders Activity Pulse without JS ReferenceError
     html_path = pathlib.Path(__file__).resolve().parent.parent / "v3.html"
     v3_text = html_path.read_text(encoding="utf-8")
     assert "function esc(" in v3_text
+    assert "function getActivityPulse(" in v3_text
+    assert "Activity Pulse" in v3_text
     assert "white-space: pre-wrap" in v3_text
 
     if shutil.which("node"):
@@ -564,8 +597,8 @@ def test_v3_frontend_js_renders_leads_table_and_clean_company_names():
             + "\nconst tbl = buildTableHTML([{id:7,company:'Manhattan Smile Studio',domain:'manhattansmile.com',"
             "email:'dr@manhattansmile.com',phone:'212-555-0199',score:88,tier:'HOT',stage:'AUDITED',"
             "revenue_leak:'$6,400/mo',microsite_slug:'manhattan-smile-7',"
-            "enrichment:{mx_valid:true,ad_pixels:['Meta Pixel'],activity_status:'ACTIVE_VERIFIED',decision_maker:{name:'Dr. Cole',role:'Founder'}}}], false);\n"
-            "if (!tbl.includes('<table>') || !tbl.includes('Manhattan Smile Studio') || !tbl.includes('Dr. Cole') || !tbl.includes('MX')) { process.exit(3); }\n"
+            "enrichment:{mx_valid:true,ad_pixels:['Meta Pixel'],activity_status:'ACTIVE_VERIFIED',activity_score:91,activity_label:'Highly Active',last_seen_label:'Active 4d ago',decision_maker:{name:'Dr. Cole',role:'Founder'}}}], false);\n"
+            "if (!tbl.includes('<table>') || !tbl.includes('Activity Pulse') || !tbl.includes('91%') || !tbl.includes('Active 4d ago')) { process.exit(3); }\n"
         )
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tf:
             tf.write(harness)

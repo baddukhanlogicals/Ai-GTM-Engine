@@ -895,6 +895,7 @@
           <button class="btn-primary" onclick="runBatchAudit(10, this)">⚡ Audit Next 10</button>
           <button onclick="setTierFilter('ALL')" id="flt-ALL" class="btn-primary">All</button>
           <button onclick="setTierFilter('HOT')" id="flt-HOT">HOT (SQL)</button>
+          <button onclick="setTierFilter('ACTIVE')" id="flt-ACTIVE" title="Only highly active businesses (Activity >= 70%)">🔥 Highly Active</button>
           <button onclick="setTierFilter('WARM')" id="flt-WARM">WARM</button>
           <button onclick="setTierFilter('MX')" id="flt-MX" title="Only leads with DNS MX-verified email">✉ MX Verified</button>
           <button onclick="setTierFilter('ADS')" id="flt-ADS" title="Only leads running active Paid Ads">💰 Paid Ads</button>
@@ -1575,11 +1576,71 @@ async function loadAll() {
   }
 }
 
+function getActivityPulse(l) {
+  const enr = l.enrichment || {};
+  const hasEnr = Object.keys(enr).length > 0 || (l.score || 0) > 0;
+  if (!hasEnr) {
+    return { score: 0, level: 'UNAUDITED', icon: '⏳', label: 'Unaudited', sub: 'Run audit to check', pill: 'pill-stage', bar: 'var(--muted)', signals: [] };
+  }
+  const hasAds = (enr.ad_pixels || []).some(p => ['Meta Pixel','Google Ads','TikTok Pixel','LinkedIn Insight'].includes(p));
+  const socCnt = Object.keys(enr.socials || {}).length;
+  const revCnt = (enr.reviews_found || []).length;
+  const actSt = enr.activity_status || '';
+
+  let score = typeof enr.activity_score === 'number' ? enr.activity_score : null;
+  if (score === null) {
+    if (actSt === 'DEAD_OR_UNREACHABLE' || l.tier === 'DISQUALIFIED') score = 5;
+    else if (actSt === 'STALE_INACTIVE' || l.tier === 'STALE') score = 24;
+    else {
+      let pts = 42;
+      if (actSt === 'ACTIVE_VERIFIED') pts += 16;
+      if (hasAds) pts += 18;
+      if (socCnt >= 3) pts += 11; else if (socCnt >= 1) pts += 6;
+      if (revCnt >= 2) pts += 8; else if (revCnt === 1) pts += 4;
+      if (enr.has_chat_widget || enr.has_booking_link || enr.has_whatsapp) pts += 5;
+      score = Math.min(98, pts);
+    }
+  }
+
+  let sub = enr.last_seen_label || '';
+  if (!sub) {
+    const d = enr.last_active_days;
+    if (typeof d === 'number') {
+      sub = d <= 0 ? 'Active today' : (d < 7 ? `Active ${d}d ago` : (d < 45 ? `Active ~${Math.max(1, Math.floor(d/7))}w ago` : `~${Math.max(1, Math.round(d/30))}mo ago`));
+    } else if (hasAds) sub = 'Live Ads Running';
+    else if (enr.copyright_year) sub = `Site © ${enr.copyright_year}`;
+    else if (actSt === 'STALE_INACTIVE') sub = '>6mo inactive';
+    else sub = 'Live Site Verified';
+  }
+
+  const signals = (enr.activity_signals && enr.activity_signals.length) ? enr.activity_signals : [
+    ...(enr.freshness_evidence || []),
+    ...(hasAds ? [`Live ad spend (${(enr.ad_pixels||[]).join(', ')})`] : []),
+    ...(socCnt ? [`${socCnt} social profile(s) linked`] : []),
+    ...(revCnt ? [`${revCnt} review listing(s) indexed`] : [])
+  ];
+
+  if (score <= 15 || actSt === 'DEAD_OR_UNREACHABLE') {
+    return { score, level: 'DEAD', icon: '🔴', label: enr.activity_label || 'Dead / Offline', sub, pill: 'pill-HOT', bar: '#EF4444', signals };
+  }
+  if (score < 40 || actSt === 'STALE_INACTIVE') {
+    return { score, level: 'LOW', icon: '🟠', label: enr.activity_label || 'Low / Stale', sub, pill: 'pill-STALE', bar: '#D97706', signals };
+  }
+  if (score >= 80) {
+    return { score, level: 'VERY_HIGH', icon: '🔥', label: enr.activity_label || 'Highly Active', sub, pill: 'pill-good', bar: '#10B981', signals };
+  }
+  if (score >= 62) {
+    return { score, level: 'HIGH', icon: '🟢', label: enr.activity_label || 'Active', sub, pill: 'pill-good', bar: '#10B981', signals };
+  }
+  return { score, level: 'MODERATE', icon: '🟡', label: enr.activity_label || 'Moderate', sub, pill: 'pill-WARM', bar: '#F59E0B', signals };
+}
+
 function buildTableHTML(list, compact = false) {
   if (!list.length) return '<div style="padding:26px;text-align:center;color:var(--muted);font-size:13px">No accounts yet. Launch Auto Lead Hunter to discover real businesses.</div>';
   return `<table>
     <thead><tr>
       <th>Account</th>
+      <th>Activity Pulse</th>
       <th>Signals</th>
       <th>Score</th>
       <th>Stage</th>
@@ -1599,6 +1660,8 @@ function buildTableHTML(list, compact = false) {
         const mxBad = enr.mx_valid === false && l.email;
         const hasAds = (enr.ad_pixels || []).some(p => ['Meta Pixel','Google Ads','TikTok Pixel','LinkedIn Insight'].includes(p));
         const actSt = enr.activity_status || '';
+        const pulse = getActivityPulse(l);
+        const pulseTip = pulse.signals.length ? pulse.signals.join(' | ') : pulse.sub;
         const init = (l.company || 'A').slice(0, 2).toUpperCase();
         return `<tr style="cursor:pointer" onclick="openLead(${l.id})">
           <td>
@@ -1610,6 +1673,11 @@ function buildTableHTML(list, compact = false) {
                 ${dmName ? `<div style="font-size:11px;color:var(--accent);font-weight:600;margin-top:1px">👤 ${esc(dmName)}${dmRole ? ' · ' + esc(dmRole) : ''}</div>` : ''}
               </div>
             </div>
+          </td>
+          <td title="${esc(pulseTip)}">
+            <span class="pill ${pulse.pill}">${pulse.icon} ${esc(pulse.label)}${pulse.score ? ` <span class="mono">${pulse.score}%</span>` : ''}</span>
+            <div class="score-bar" style="width:88px"><div class="score-fill" style="width:${pulse.score}%;background:${pulse.bar}"></div></div>
+            <div style="font-size:10.5px;color:var(--muted);margin-top:3px">${esc(pulse.sub)}</div>
           </td>
           <td>
             <div style="display:flex;gap:5px;flex-wrap:wrap">
@@ -1647,7 +1715,7 @@ function buildTableHTML(list, compact = false) {
 
 function setTierFilter(t) {
   tierFilter = t;
-  ['ALL','HOT','WARM','MX','ADS','COLD'].forEach(x => {
+  ['ALL','HOT','ACTIVE','WARM','MX','ADS','COLD'].forEach(x => {
     const btn = document.getElementById('flt-' + x);
     if (btn) btn.className = (x === t) ? 'btn-primary' : '';
   });
@@ -1667,6 +1735,7 @@ function renderCRM() {
   const list = allLeads.filter(l => {
     const enr = l.enrichment || {};
     if (tierFilter === 'HOT' && l.tier !== 'HOT') return false;
+    if (tierFilter === 'ACTIVE' && getActivityPulse(l).score < 70) return false;
     if (tierFilter === 'WARM' && l.tier !== 'WARM') return false;
     if (tierFilter === 'MX' && !(l.email && enr.mx_valid === true)) return false;
     if (tierFilter === 'ADS' && !(enr.ad_pixels || []).some(p => ['Meta Pixel','Google Ads','TikTok Pixel','LinkedIn Insight'].includes(p))) return false;
@@ -1710,6 +1779,7 @@ function renderCRM() {
         </div>
         <div style="font-size:11.5px;color:var(--muted);margin-top:4px">${lead.domain || '—'}</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
+          ${(() => { const p = getActivityPulse(lead); return p.score ? `<span class="pill ${p.pill}">${p.icon} ${p.score}%</span>` : ''; })()}
           ${lead.pdf_path ? '<span class="pill pill-stage">PDF</span>' : ''}
           ${lead.video_path ? '<span class="pill pill-stage">Video</span>' : ''}
           ${lead.revenue_leak ? `<span class="pill pill-good">${lead.revenue_leak}</span>` : ''}
@@ -2196,6 +2266,7 @@ function renderDrawerTabs() {
 
   const qb = e.qualification_breakdown || null;
   const dm = e.decision_maker || {};
+  const pulse = getActivityPulse(currentLead);
   const mxLabel = !currentLead.email ? 'No Email Found'
     : (e.mx_valid === true ? `✓ DNS MX Verified (${e.email_deliverability || 'Safe to Send'})`
     : (e.mx_valid === false ? '⚠ Invalid MX (Hard Bounce Risk — Do Not Email)' : 'Email Syntax Valid'));
@@ -2205,6 +2276,18 @@ function renderDrawerTabs() {
       <button class="btn-primary" onclick="runAudit()">Run Full Footprint Audit & PDF</button>
       <button onclick="syncOneToHubSpot(${currentLead.id})">🟠 Push to HubSpot</button>
       ${currentLead.pdf_path ? `<a class="btn" href="${currentLead.pdf_path}" target="_blank">Download Executive PDF ↗</a>` : ''}
+    </div>
+
+    <div class="box" style="border-color:var(--border-strong);background:var(--surface)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <div>
+          <b>Live Business Activity &amp; Freshness Pulse</b>
+          <div style="font-size:11.5px;color:var(--muted)">Last Activity: <b style="color:var(--ink)">${esc(pulse.sub)}</b></div>
+        </div>
+        <span class="pill ${pulse.pill}" style="font-size:12px;padding:4px 10px">${pulse.icon} ${esc(pulse.label)}${pulse.score ? ` · ${pulse.score}%` : ''}</span>
+      </div>
+      <div class="f-track" style="height:8px;margin-bottom:10px"><div class="f-bar" style="width:${pulse.score}%;background:${pulse.bar}"></div></div>
+      ${pulse.signals.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${pulse.signals.map(s => `<span class="pill pill-stage" style="font-weight:500">✓ ${esc(s)}</span>`).join('')}</div>` : '<div style="font-size:12px;color:var(--muted)">Run Footprint Audit to inspect sitemap, HTTP headers, ad pixels, and social recency.</div>'}
     </div>
 
     ${qb ? `
