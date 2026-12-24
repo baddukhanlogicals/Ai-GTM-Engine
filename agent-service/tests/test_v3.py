@@ -529,3 +529,47 @@ def test_admin_passcode_lock_blocks_unauthorized_writes(client):
     # Delete with valid X-Workspace-Passcode -> 200
     ok = client.delete(f"/api/v3/leads/{lead['id']}", headers={"X-Workspace-Passcode": "pin-9988"})
     assert ok.status_code == 200
+
+
+def test_v3_frontend_js_renders_leads_table_and_clean_company_names():
+    import pathlib
+    import re
+    import shutil
+    import subprocess
+    import tempfile
+    import auditor
+
+    # 1. Verify generic SEO / location titles fall back to clean brand or domain
+    assert auditor._clean_company_name("Dentists in New York, NY | Manhattan Smile Studio", "manhattansmile.com", location="New York, United States", niche="Dental Clinics") == "Manhattan Smile Studio"
+    assert auditor._clean_company_name("New York", "nydentalgroup.com", location="New York, United States", niche="Dental Clinics") == "Nydentalgroup"
+    assert auditor._clean_company_name("Dental clinics in New York, NY", "jayisaac.io", location="New York, United States", niche="Dental Clinics") == "Jayisaac"
+
+    # 2. Verify v3.html defines esc() and buildTableHTML() renders enriched leads without JS ReferenceError
+    html_path = pathlib.Path(__file__).resolve().parent.parent / "v3.html"
+    v3_text = html_path.read_text(encoding="utf-8")
+    assert "function esc(" in v3_text
+    assert "white-space: pre-wrap" in v3_text
+
+    if shutil.which("node"):
+        m = re.search(r"<script>(.*)</script>", v3_text, re.S)
+        assert m is not None
+        js = m.group(1)
+        harness = (
+            "const document={documentElement:{getAttribute:()=>'light',setAttribute:()=>{},style:{setProperty:()=>{},removeProperty:()=>{}}},"
+            "addEventListener:()=>{},getElementById:()=>null,querySelectorAll:()=>[],querySelector:()=>null};\n"
+            "const localStorage={getItem:()=>null,setItem:()=>{},removeItem:()=>{}};\n"
+            "const window={location:{origin:'http://localhost:8000'}};\n"
+            "const fetch=()=>Promise.resolve({json:()=>Promise.resolve({})});\n"
+            + js
+            + "\nconst tbl = buildTableHTML([{id:7,company:'Manhattan Smile Studio',domain:'manhattansmile.com',"
+            "email:'dr@manhattansmile.com',phone:'212-555-0199',score:88,tier:'HOT',stage:'AUDITED',"
+            "revenue_leak:'$6,400/mo',microsite_slug:'manhattan-smile-7',"
+            "enrichment:{mx_valid:true,ad_pixels:['Meta Pixel'],activity_status:'ACTIVE_VERIFIED',decision_maker:{name:'Dr. Cole',role:'Founder'}}}], false);\n"
+            "if (!tbl.includes('<table>') || !tbl.includes('Manhattan Smile Studio') || !tbl.includes('Dr. Cole') || !tbl.includes('MX')) { process.exit(3); }\n"
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tf:
+            tf.write(harness)
+            tf_path = tf.name
+        res = subprocess.run(["node", tf_path], capture_output=True, text=True)
+        pathlib.Path(tf_path).unlink(missing_ok=True)
+        assert res.returncode == 0, f"JS execution failed: {res.stderr}"

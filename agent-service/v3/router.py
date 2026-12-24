@@ -1106,7 +1106,7 @@ async def api_stream_discover(
             existing = db.find_lead_by_domain(domain) if domain else None
             if existing:
                 lead = existing
-                yield sse("import", f"[{idx}/{len(raw_leads)}] {lead['company']} already in CRM (#{lead['id']}).")
+                yield sse("import", f"[{idx}/{len(raw_leads)}] {lead['company']} already in CRM (#{lead['id']}).", {"lead": lead})
             else:
                 lead = db.create_lead({
                     "company": item.get("company") or domain or "Unknown Business",
@@ -1117,7 +1117,7 @@ async def api_stream_discover(
                     "notes": item.get("snippet", ""),
                     "stage": "NEW",
                 })
-                yield sse("import", f"[{idx}/{len(raw_leads)}] Saved {lead['company']} ({domain}) to CRM.")
+                yield sse("import", f"[{idx}/{len(raw_leads)}] Saved {lead['company']} ({domain}) to CRM.", {"lead": lead})
 
             if auto_audit:
                 yield sse("audit", f"[{idx}/{len(raw_leads)}] Multi-page crawling {lead['company']} (/, /contact, /about, /sitemap.xml)...")
@@ -1152,6 +1152,15 @@ async def api_stream_discover(
                         upd["email"] = enr["emails_found"][0]
                     if not lead.get("phone") and enr.get("phones_found"):
                         upd["phone"] = enr["phones_found"][0]
+                    dm = enr.get("decision_maker") or {}
+                    if not lead.get("contact_name") and dm.get("name"):
+                        upd["contact_name"] = dm["name"]
+                    if not lead.get("role") and dm.get("role"):
+                        upd["role"] = dm["role"]
+                    site_nm = (enr.get("site_name") or "").strip()
+                    if site_nm and not _auditor._is_generic_seo_or_location_name(site_nm, location=location, niche=niche):
+                        if _auditor._is_generic_seo_or_location_name(lead.get("company", ""), location=location, niche=niche):
+                            upd["company"] = site_nm[:80]
                     lead = db.update_lead(lead["id"], upd)
                     yield sse("audited", f"   → {lead['company']}: {lead['score']}/100 ({lead['tier']} · {enr.get('activity_status')}) • {len(enr.get('pages_crawled') or [])} pages crawled", {"lead": lead})
                 except Exception as exc:

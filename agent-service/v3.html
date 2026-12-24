@@ -241,6 +241,7 @@
     border-radius: var(--radius-sm); padding: 13px 15px;
     font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.65;
     max-height: 190px; overflow-y: auto; display: none;
+    white-space: pre-wrap; word-break: break-word;
   }
 
   /* Tables (Clay / Attio style) */
@@ -1279,6 +1280,15 @@ let currentLead = null;
 let tierFilter = "ALL";
 let crmMode = "table";
 
+function esc(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /* Theme Toggle */
 function toggleTheme() {
   const root = document.documentElement;
@@ -1548,6 +1558,13 @@ async function loadAll() {
     // Overview priority table (top 6)
     const top = [...allLeads].sort((x, y) => (y.score || 0) - (x.score || 0)).slice(0, 6);
     document.getElementById('overview-table').innerHTML = buildTableHTML(top, true);
+
+    // Populate Discovered Batch Results on initial load if leads exist and no active batch table is rendered yet
+    const discBox = document.getElementById('disc-results');
+    if (discBox && allLeads.length && !discBox.querySelector('table')) {
+      discBox.innerHTML = buildTableHTML(allLeads.slice(0, 15), false);
+      discBox.style.padding = '0';
+    }
 
     renderCRM();
     renderEmailHub();
@@ -1820,6 +1837,10 @@ function runAutoDiscover() {
 
   let processed = 0;
   let totalFound = limit;
+  const liveBatchLeads = [];
+  const discResBox = document.getElementById('disc-results');
+  discResBox.style.padding = '18px';
+  discResBox.innerHTML = '<div style="color:var(--muted);font-size:13px">Hunting &amp; verifying live businesses… rows will appear here in real time.</div>';
 
   const mode = document.getElementById('disc-mode')?.value || 'hybrid';
   const exclude_stale = document.getElementById('disc-exclude-stale')?.checked !== false;
@@ -1842,7 +1863,19 @@ function runAutoDiscover() {
       const pct = Math.min(98, Math.round((processed / totalFound) * 100));
       progBar.style.width = pct + '%';
       progPct.textContent = pct + '%';
-      progLbl.textContent = `Importing ${processed}/${totalFound}…`;
+      progLbl.textContent = `Auditing & importing ${processed}/${totalFound}…`;
+      if (!auto_audit && d.data?.lead) {
+        const idx = liveBatchLeads.findIndex(x => x.id === d.data.lead.id);
+        if (idx >= 0) liveBatchLeads[idx] = d.data.lead; else liveBatchLeads.push(d.data.lead);
+        discResBox.innerHTML = buildTableHTML(liveBatchLeads, false);
+        discResBox.style.padding = '0';
+      }
+    }
+    if (d.step === 'audited' && d.data?.lead) {
+      const idx = liveBatchLeads.findIndex(x => x.id === d.data.lead.id);
+      if (idx >= 0) liveBatchLeads[idx] = d.data.lead; else liveBatchLeads.push(d.data.lead);
+      discResBox.innerHTML = buildTableHTML(liveBatchLeads, false);
+      discResBox.style.padding = '0';
     }
     if (d.step === 'done') {
       es.close();
@@ -1852,11 +1885,11 @@ function runAutoDiscover() {
       stopBtn.style.display = 'none';
       progBar.style.width = '100%';
       progPct.textContent = '100%';
-      const leads = d.data?.leads || [];
+      const leads = (d.data?.leads && d.data.leads.length) ? d.data.leads : liveBatchLeads;
       progLbl.textContent = `Done! ${leads.length} unique lead(s) ready in CRM.`;
+      discResBox.innerHTML = buildTableHTML(leads, false);
+      discResBox.style.padding = leads.length ? '0' : '18px';
       loadAll();
-      document.getElementById('disc-results').innerHTML = buildTableHTML(leads, false);
-      document.getElementById('disc-results').style.padding = '0';
       toast(`✓ Discovered & saved ${leads.length} lead(s)!`, 'good');
     }
     if (d.step === 'error') {

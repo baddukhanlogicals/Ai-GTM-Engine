@@ -81,14 +81,32 @@ def _humanize_domain(domain: str) -> str:
     return " ".join(p.capitalize() for p in parts) if parts else domain
 
 
-def _clean_company_name(title: str, domain: str) -> str:
+def _is_generic_seo_or_location_name(candidate: str, location: str = "", niche: str = "") -> bool:
+    low = (candidate or "").strip().lower()
+    if not low or low in GENERIC_TITLES:
+        return True
+    loc_parts = {p.strip().lower() for p in re.split(r"[,/]+", location or "") if p.strip()}
+    if low in loc_parts:
+        return True
+    # Reject bare "City, ST" like "New York, NY" or "Austin, TX"
+    if re.match(r"^[a-z .'-]+,\s*[a-z]{2,3}$", low):
+        return True
+    # Reject generic SEO category phrases like "Dentists in New York, NY" or "Best Dental Clinics Near..."
+    if re.match(r"^(?:best\s+|top\s+|local\s+|affordable\s+|trusted\s+|find\s+)?[a-z0-9 &/'-]{3,40}\s+(?:in|near|around|serving)\s+[a-z0-9 ,.'-]+$", low):
+        return True
+    if niche and low == niche.strip().lower():
+        return True
+    return False
+
+
+def _clean_company_name(title: str, domain: str, location: str = "", niche: str = "") -> str:
     raw = (title or "").strip()
     if raw.lower().startswith(("http://", "https://")):
         return _humanize_domain(domain)[:80]
     segments = [s.strip() for s in re.split(r"\s[\|\-–—:]\s", raw) if s.strip()]
     for seg in segments:
-        cleaned = re.sub(r"^(?:contact\s+us\s*[-:|]?\s*|contact\s+)", "", seg, flags=re.I).strip()
-        if cleaned and cleaned.lower() not in GENERIC_TITLES and len(cleaned) >= 3:
+        cleaned = re.sub(r"^(?:contact\s+us\s*[-:|]?\s*|contact\s+|about\s+us\s*[-:|]?\s*|welcome\s+to\s+)", "", seg, flags=re.I).strip()
+        if cleaned and len(cleaned) >= 3 and not _is_generic_seo_or_location_name(cleaned, location=location, niche=niche):
             return cleaned[:80]
     return _humanize_domain(domain)[:80]
 
@@ -191,6 +209,9 @@ async def discover_leads(
         "godaddy.com", "blogspot.com", "linktr.ee", "eventbrite.com", "meetup.com",
         "craigslist.org", "nytimes.com", "bbc.com", "cnn.com", "patch.com",
         "timeout.com", "thrillist.com", "groupon.com", "coursera.org", "udemy.com",
+        "webflow.io", "webflow.com", "framer.website", "framer.ai", "framer.app",
+        "netlify.app", "vercel.app", "github.io", "pages.dev", "herokuapp.com",
+        "onrender.com", "wixsite.com", "wordpress.com", "themeforest.net", "dribbble.com",
     }
 
     base_modifiers = [
@@ -260,11 +281,16 @@ async def discover_leads(
                     continue
 
                 title = html.unescape(item.get("title", "")).strip()
-                name = _clean_company_name(title, domain)
                 snippet = html.unescape(item.get("content", "")).strip()
+                # Skip theme/template demo sites & "Top 10 / Best 15 / Expert Guide" listicle blogs
+                if re.search(r"(?:^|[-.])(?:template|theme|demo)(?:[-.]|$)", domain, re.I):
+                    continue
+                if re.search(r"^\s*(?:the\s+)?(?:top|best)\s+\d{1,3}\b|\b\d{1,3}\s+best\s+|\bexpert\s+guide\b|\bdirectory\s+of\b", title, re.I):
+                    continue
                 # Skip businesses explicitly marked permanently closed in search snippet
                 if re.search(r"\bpermanently\s+closed\b|\bout\s+of\s+business\b|\bdomain\s+(?:is\s+)?for\s+sale\b", f"{title} {snippet}", re.I):
                     continue
+                name = _clean_company_name(title, domain, location=location, niche=niche)
 
                 found[domain] = {
                     "company": name[:80],
